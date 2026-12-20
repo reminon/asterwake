@@ -88,7 +88,7 @@ static void set_s(uint64_t *r, int n, float f) { memcpy(&r[REG_Q + 2 * n], &f, 4
 
 static void told(int kind, const char *what, double was, double now) {
     unsigned bit = 1u << kind;
-    if (!(atomic_fetch_or_explicit(&g_told, bit, memory_order_relaxed) & bit)) LOGQ(misc, "oot tweaks: %s %.3f -> %.3f", what, was, now);
+    if (!(atomic_fetch_or_explicit(&g_told, bit, memory_order_relaxed) & bit)) LOG("oot tweaks: %s %.3f -> %.3f", what, was, now);
 }
 
 // Link's life component: x19 the component, field the address the game writes; the component's life parameter (+0x1c10) names it (+8) and its resource (+0x10) is "Player"

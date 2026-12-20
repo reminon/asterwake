@@ -66,7 +66,7 @@ static void oot_camera_gate(uint64_t *r, int param) {
         t_speed[0] = v * scale;
         r[0] = (uint64_t)(uintptr_t)t_speed;
         if (atomic_exchange_explicit(&g_logged_scale, scale, memory_order_relaxed) != scale)
-            LOGQ(misc, "oot camera: speed %.3f -> %.3f (x%.2f)", v, t_speed[0], scale);
+            LOG("oot camera: speed %.3f -> %.3f (x%.2f)", v, t_speed[0], scale);
     } else if (param == K_STICK) {
         uint64_t flip = (flag_on("DM_OOT_CAMERA_INVERT_X") ? FLAG_YAW : 0) | (flag_on("DM_OOT_CAMERA_INVERT_Y") ? FLAG_PITCH : 0);
         if (!flip || !build_ok()) return;
