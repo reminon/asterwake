@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 static module_t test_modules[1];
+static _Alignas(16) uint8_t img[0x4d00000];   // a stand-in for main's image (offsets up to 0x4c86bc0)
 module_t *g_mod = test_modules;
 int g_nmod;
 static void (*callbacks[OBS_MAX])(uint64_t *, int);
@@ -28,7 +29,7 @@ static void life_regs(regs_t *g, uint32_t old, uint32_t next, uint32_t hit) {
     g->r[19] = (uintptr_t)comp; g->r[13] = (uintptr_t)param + 8; g->r[11] = old; g->r[12] = next; g->r[9] = hit;
 }
 static void clear(void) {
-    static const char *n[] = {"DM_OOT_TEXT_SPEED", "DM_OOT_INVINCIBLE", "DM_OOT_DAMAGE_TAKEN", "DM_OOT_FALL_DAMAGE", "DM_OOT_RUPEE_GAIN", "DM_OOT_PRICE_SCALE", "DM_OOT_TIME_SPEED"};
+    static const char *n[] = {"DM_OOT_SKIP_OPENING", "DM_OOT_FOV", "DM_OOT_MOVE_SPEED", "DM_OOT_TEXT_SPEED", "DM_OOT_INVINCIBLE", "DM_OOT_DAMAGE_TAKEN", "DM_OOT_FALL_DAMAGE", "DM_OOT_RUPEE_GAIN", "DM_OOT_PRICE_SCALE", "DM_OOT_TIME_SPEED"};
     for (unsigned i = 0; i < sizeof n / sizeof *n; i++) unsetenv(n[i]);
 }
 
@@ -150,11 +151,92 @@ static void check(int which) {
         memset(&g, 0, sizeof g); set_s(g.r, 0, 2.0f); gate(&g, K_TIME); assert(get_s(g.r, 0) == 2.0f);
         break;
     }
+    case 10: {   // skip opening: armed by an opening's name, then the timeline name, the flag and the skip query follow; another name disarms
+        static _Alignas(16) uint8_t req[7000], player[0x1000];
+        uint64_t name;
+        memset(&g, 0, sizeof g); g.r[0] = 0; gate(&g, K_OPEN_QUERY); assert(g.r[0] == 0);   // not set, not armed
+        setenv("DM_OOT_SKIP_OPENING", "1", 1);
+        memset(&g, 0, sizeof g); gate(&g, K_OPEN_QUERY); assert(g.r[0] == 0);   // not armed yet
+        memset(&g, 0, sizeof g); g.r[8] = 1234; g.r[19] = (uintptr_t)player; player[0xf25] = 3; gate(&g, K_OPEN_TIMELINE); assert(g.r[8] == 1234 && player[0xf25] == 3);
+        name = (uintptr_t)"Opening_Introduction"; memcpy(req + 6800, &name, 8);
+        memset(&g, 0, sizeof g); g.r[1] = (uintptr_t)req; gate(&g, K_OPEN_REQUEST);
+        memset(&g, 0, sizeof g); g.r[8] = 1234; g.r[19] = (uintptr_t)player; gate(&g, K_OPEN_TIMELINE);
+        assert(g.r[8] != 1234 && !strcmp((const char *)(uintptr_t)g.r[8], "~skip~") && player[0xf25] == 2);
+        memset(&g, 0, sizeof g); gate(&g, K_OPEN_QUERY); assert(g.r[0] == 1);
+        name = (uintptr_t)"Opening_LoadingKokiriForest"; memcpy(req + 6800, &name, 8);
+        memset(&g, 0, sizeof g); g.r[1] = (uintptr_t)req; gate(&g, K_OPEN_REQUEST);
+        memset(&g, 0, sizeof g); gate(&g, K_OPEN_QUERY); assert(g.r[0] == 1);
+        name = (uintptr_t)"Some_Other_Event"; memcpy(req + 6800, &name, 8);
+        memset(&g, 0, sizeof g); g.r[1] = (uintptr_t)req; gate(&g, K_OPEN_REQUEST);
+        memset(&g, 0, sizeof g); gate(&g, K_OPEN_QUERY); assert(g.r[0] == 0);   // disarmed
+        memset(&g, 0, sizeof g); g.r[1] = 0; gate(&g, K_OPEN_REQUEST);   // no request: nothing happens
+        setenv("DM_OOT_SKIP_OPENING", "0", 1);
+        name = (uintptr_t)"Opening_Introduction"; memcpy(req + 6800, &name, 8);
+        memset(&g, 0, sizeof g); g.r[1] = (uintptr_t)req; gate(&g, K_OPEN_REQUEST);
+        setenv("DM_OOT_SKIP_OPENING", "1", 1);
+        memset(&g, 0, sizeof g); gate(&g, K_OPEN_QUERY); assert(g.r[0] == 0);   // the request was seen with the switch off: not armed
+        break;
+    }
+    case 11: {   // field of view: the gameplay camera only, none during an event, kept within 5 and 140 degrees
+        uint64_t p;
+        g_mod[0].base = img;
+        uint64_t b = (uintptr_t)img;
+        p = b + 0x100000; memcpy(img + OFF_CAM_HOLDER, &p, 8);          // holder cell -> holder
+        p = b + 0x100100; memcpy(img + 0x100000, &p, 8);                // holder -> manager
+        *(uint32_t *)(img + 0x100100 + 32) = 1;
+        p = b + 0x100200; memcpy(img + 0x100100 + 40, &p, 8);           // cameras
+        p = b + 0x100300; memcpy(img + 0x100200, &p, 8);                // camera zero
+        p = b + 0x100400; memcpy(img + 0x100300 + 120, &p, 8);          // its view
+        p = b + 0x100500; memcpy(img + 0x100000 + 0x1000, &p, 8);       // (unused)
+        p = b + 0x100600; memcpy(img + 0x100500, &p, 8);                // the camera's views
+        memcpy(img + 0x100600 + 0x18, &(uint64_t){b + 0x100700}, 8);
+        memcpy(img + 0x100700 + 8, &(uint64_t){b + 0x100400}, 8);       // views' first: the view
+        uint64_t vt = b + OFF_LOOKAT_VT; memcpy(img + 0x100400, &vt, 8);
+        // the camera is a record whose +0x18 points at views, views +8 at the view
+        uint8_t *cam = img + 0x100800; p = b + 0x100700; memcpy(cam + 0x18, &p, 8);
+        p = b + 0x100900; memcpy(img + OFF_EVENT_HOLDER, &p, 8); p = b + 0x100a00; memcpy(img + 0x100900, &p, 8);   // event manager, no event
+        setenv("DM_OOT_FOV", "1.5", 1);
+        memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)cam; set_s(g.r, 0, 1.0f); gate(&g, K_FOV); assert(get_s(g.r, 0) == 1.5f);
+        memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)cam; set_s(g.r, 0, 2.0f); setenv("DM_OOT_FOV", "2", 1); gate(&g, K_FOV); assert(get_s(g.r, 0) > 2.44f && get_s(g.r, 0) < 2.4435f);   // clamped to 140 degrees
+        setenv("DM_OOT_FOV", "1.5", 1);
+        uint64_t one = 1; memcpy(img + 0x100a00 + 104, &one, 8);   // an event plays
+        memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)cam; set_s(g.r, 0, 1.0f); gate(&g, K_FOV); assert(get_s(g.r, 0) == 1.0f);
+        memset(img + 0x100a00 + 104, 0, 8);
+        memset(img + 0x100400, 0, 8);   // not a LookAtCamera
+        memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)cam; set_s(g.r, 0, 1.0f); gate(&g, K_FOV); assert(get_s(g.r, 0) == 1.0f);
+        memcpy(img + 0x100400, &vt, 8);
+        memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)cam; set_s(g.r, 0, 4.0f); gate(&g, K_FOV); assert(get_s(g.r, 0) == 4.0f);   // not a lens
+        memset(&g, 0, sizeof g); g.r[19] = 0; set_s(g.r, 0, 1.0f); gate(&g, K_FOV); assert(get_s(g.r, 0) == 1.0f);
+        break;
+    }
+    case 12: {   // movement speed: only Link's controller, only speeds up to 15 m/s, in both units
+        g_mod[0].base = img;
+        uint64_t b = (uintptr_t)img, p;
+        uint8_t *link = img + 0x200000, *a = img + 0x200100, *c2 = img + 0x200200, *c3 = img + 0x200300, *ctrl = img + 0x200400, *other = img + 0x200500;
+        p = (uintptr_t)a; memcpy(link + 0x50, &p, 8);
+        p = (uintptr_t)c2; memcpy(a + 0x20, &p, 8);
+        p = (uintptr_t)c3; memcpy(c2 + 0x10, &p, 8);
+        p = (uintptr_t)ctrl; memcpy(c3 + 0x08, &p, 8);
+        memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)link; setenv("DM_OOT_MOVE_SPEED", "2", 1);
+        gate(&g, K_LINK);   // the controller has no vtable yet: not kept
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 0.1f); gate(&g, K_SPEED_FRAME); assert(get_s(g.r, 0) == 0.1f);
+        p = b + OFF_CONTROLLER_VT; memcpy(ctrl, &p, 8);
+        memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)link; gate(&g, K_LINK);
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 0.1f); gate(&g, K_SPEED_FRAME); assert(get_s(g.r, 0) == 0.2f);
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)other; set_s(g.r, 0, 0.1f); gate(&g, K_SPEED_FRAME); assert(get_s(g.r, 0) == 0.1f);   // another controller
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 0.5f); gate(&g, K_SPEED_FRAME); assert(get_s(g.r, 0) == 0.5f);   // 30 m/s: a climb
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 4.0f); gate(&g, K_SPEED_SECOND); assert(get_s(g.r, 0) == 8.0f);
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 55.0f); gate(&g, K_SPEED_SECOND); assert(get_s(g.r, 0) == 55.0f);
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, NAN); gate(&g, K_SPEED_SECOND); assert(isnan(get_s(g.r, 0)));
+        setenv("DM_OOT_MOVE_SPEED", "5", 1);   // out of range
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 4.0f); gate(&g, K_SPEED_SECOND); assert(get_s(g.r, 0) == 4.0f);
+        break;
+    }
     }
 }
 
 int main(void) {
-    static const int cases[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+    static const int cases[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
     for (unsigned i = 0; i < sizeof cases / sizeof *cases; i++) {
         pid_t child = fork();
         assert(child >= 0);
@@ -163,6 +245,6 @@ int main(void) {
         assert(waitpid(child, &status, 0) == child);
         if (!WIFEXITED(status) || WEXITSTATUS(status)) { fprintf(stderr, "oot tweaks case %d failed\n", cases[i]); return 1; }
     }
-    puts("oot tweaks: 10 cases passed");
+    puts("oot tweaks: 13 cases passed");
     return 0;
 }

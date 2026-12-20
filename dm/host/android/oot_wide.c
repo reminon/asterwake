@@ -150,32 +150,66 @@ static void keep_init(void) {
     if (e && *e) { unsigned long v = strtoul(e, &end, 16); if (!*end) g_keep = (unsigned)v & 0xf; }
 }
 
+// The gameplay HUD's screens (hearts, magic and items, the dive gauge, the action prompts and guides, the horse gauge), main-relative vtables: the screens DM_OOT_HUD_* act on
+static const uint32_t GAMEPLAY_HUD[6] = {0x4beb710, 0x4beafe0, 0x4be5a50, 0x4be2d48, 0x4be5318, 0x4be7400};
+
+static int env_range(const char *name, double lo, double hi, double def, double *out) {
+    const char *e = getenv(name);
+    char *end;
+    *out = def;
+    if (!e || !*e) return 0;
+    double v = strtod(e, &end);
+    if (*end || !(v >= lo && v <= hi) || v == def) return 0;
+    *out = v;
+    return 1;
+}
+// What the player asked of the gameplay HUD (read at every canvas, live): 2 hide it, 1 scale and / or shift it (scale k about the picture's middle, shift as a fraction of the picture), 0 leave it
+static int hud_mod(double *k, double *dx, double *dy) {
+    const char *h = getenv("DM_OOT_HUD_HIDE");
+    if (h && *h && strcmp(h, "0")) return 2;
+    int a = env_range("DM_OOT_HUD_SCALE", 0.3, 1.0, 1.0, k);
+    int b = env_range("DM_OOT_HUD_SHIFT_X", -0.25, 0.25, 0.0, dx);
+    int c = env_range("DM_OOT_HUD_SHIFT_Y", -0.25, 0.25, 0.0, dy);
+    return a | b | c;
+}
+
 static void hud(uint64_t *r) {
     double a = aspect();
     uint64_t m = r[2], cv = r[0];
-    if (!a || !m || (m & 3) || !cv) return;
+    if (!m || (m & 3) || !cv) return;
     if (rdf(m) != 2.0f / 3840.0f || rdf(m + 0x14) != 2.0f / 2160.0f) return;   // not the full-screen UI projection
     pthread_once(&g_keep_once, keep_init);
     uint64_t vt, base = (uint64_t)(uintptr_t)main_base();
     memcpy(&vt, (void *)(cv - 0x1b8), 8);
-    int bit = -1;
+    int bit = -1, gameplay = 0;
     for (int k = 0; k < 4; k++) if (base && vt == base + HUD_SCREEN[k]) bit = k;
+    for (int k = 0; k < 6; k++) if (base && vt == base + GAMEPLAY_HUD[k]) gameplay = 1;
     int whole = bit >= 0 && (g_keep >> bit & 1);
-    if (atomic_load_explicit(&g_nlogged, memory_order_relaxed) < 16) {   // each screen, once (a few races log twice at worst)
+    double k = 1, dx = 0, dy = 0;
+    int mod = gameplay ? hud_mod(&k, &dx, &dy) : 0;
+    if ((a || gameplay) && atomic_load_explicit(&g_nlogged, memory_order_relaxed) < 16) {   // each screen, once (a few races log twice at worst)
         unsigned i, n = atomic_load_explicit(&g_nlogged, memory_order_relaxed);
         for (i = 0; i < n; i++) if (atomic_load_explicit(&g_logged[i], memory_order_relaxed) == vt) break;
         if (i == n) {
-            unsigned k = atomic_fetch_add_explicit(&g_nlogged, 1, memory_order_relaxed);
-            if (k < 16) {
-                atomic_store_explicit(&g_logged[k], vt, memory_order_relaxed);
+            unsigned q = atomic_fetch_add_explicit(&g_nlogged, 1, memory_order_relaxed);
+            if (q < 16) {
+                atomic_store_explicit(&g_logged[q], vt, memory_order_relaxed);
                 LOGQ(misc, "oot wide: UI canvas, screen vtable main+%#llx (%s): %s", (unsigned long long)(vt - base),
-                    bit < 0 ? "not a listed screen" : bit == 0 ? "item wheel background" : bit == 1 ? "pause menu background" : bit == 2 ? "event / loading fade" : "area change fade",
-                    whole ? "kept whole" : a > K169 ? "x row squeezed into the middle 16:9" : "y row squeezed into the middle 16:9");
+                    gameplay ? "gameplay HUD" : bit < 0 ? "not a listed screen" : bit == 0 ? "item wheel background" : bit == 1 ? "pause menu background" : bit == 2 ? "event / loading fade" : "area change fade",
+                    whole ? "kept whole" : !a ? "as the game made it" : a > K169 ? "x row squeezed into the middle 16:9" : "y row squeezed into the middle 16:9");
             }
         }
     }
-    if (whole) return;
-    ws_squeeze_rows(t_rows, (const float *)(uintptr_t)m, a);
+    int squeeze = a && !whole;
+    if (!squeeze && !mod) return;
+    if (squeeze) ws_squeeze_rows(t_rows, (const float *)(uintptr_t)m, a);
+    else memcpy(t_rows, (const void *)(uintptr_t)m, 8 * sizeof(float));
+    if (mod == 2) { t_rows[0] = 0; t_rows[5] = 0; }   // the x and y scales to zero: the draw collapses (nothing is drawn; the HUD's own update and input run on)
+    else if (mod) {
+        for (int j = 0; j < 4; j++) { t_rows[j] *= (float)k; t_rows[4 + j] *= (float)k; }   // about the middle of the picture
+        t_rows[3] += (float)(2 * dx);   // the shift in normalised device units: the picture is 2 across and 2 up
+        t_rows[7] += (float)(2 * dy);
+    }
     r[2] = (uint64_t)(uintptr_t)t_rows;
 }
 

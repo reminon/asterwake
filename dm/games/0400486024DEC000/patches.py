@@ -88,6 +88,15 @@ OBS['e0f3ccfaf50065ae4ea01eb5aeb13b1a'] += [
     (0x110de20, _OOT_TWEAKS | 4 << 8, '52877a88', "the pouch's add of rupees to the wallet (mov w8,#0x3bd4); w28 the amount, scaled by DM_OOT_RUPEE_GAIN while above 0"),
     (0x2889e60, _OOT_TWEAKS | 5 << 8, 'f100235f', "a shop entry's price just read into w0 (cmp x26,#8); scaled by DM_OOT_PRICE_SCALE"),
     (0x3cdfc0, _OOT_TWEAKS | 6 << 8, '1e380008', "the world clock's step cut to whole seconds (fcvtzs w8,s0); s0 scaled by DM_OOT_TIME_SPEED"),
+    (0xd7a83c, _OOT_TWEAKS | 7 << 8, '910043fd', "the event request's prologue (add x29,sp,#0x10); x1 the request, its event name at +6800: an opening's name arms DM_OOT_SKIP_OPENING"),
+    (0x3b3bff0, _OOT_TWEAKS | 8 << 8, 'f81d83a8', "the timeline start storing its name (stur x8,[x29,#-0x28]); armed, x8 is a name no timeline has, so it ends unstarted (DM_OOT_SKIP_OPENING)"),
+    (0xdc6cdc, _OOT_TWEAKS | 9 << 8, 'a9417bfd', "the end of the skip-allowed query (ldp x29,x30,[sp,#0x10]); armed, w0 = 1 (DM_OOT_SKIP_OPENING)"),
+    (0x4c52fc, _OOT_TWEAKS | 10 << 8, '1e210808', "camera lens update (fmul s8,s0,s1); s0 the vertical angle, scaled for the gameplay camera by DM_OOT_FOV"),
+    (0x4ae798, _OOT_TWEAKS | 11 << 8, 'f940014a', "Link's movement update (ldr x10,[x10]); x19 is Link, whose character controller is kept for DM_OOT_MOVE_SPEED"),
+    (0x935428, _OOT_TWEAKS | 12 << 8, '52a84e09', "the controller's step (mov w9,#0x42700000); x0 the controller, s0 the forward speed in metres a frame, scaled for Link by DM_OOT_MOVE_SPEED"),
+    (0x9354e0, _OOT_TWEAKS | 12 << 8, '52a84e09', "the controller's step, its second path (mov w9,#0x42700000); as above"),
+    (0x539e08, _OOT_TWEAKS | 13 << 8, 'b9402109', "a controller speed set in metres a second (ldr w9,[x8,#0x20]); x0 the controller, s0 scaled for Link by DM_OOT_MOVE_SPEED"),
+    (0x944bf4, _OOT_TWEAKS | 13 << 8, 'f9400008', "a controller speed set in metres a second (ldr x8,[x0]); as above"),
 ]
 
 from nso_asm import ADRP, B

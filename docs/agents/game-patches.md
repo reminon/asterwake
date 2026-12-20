@@ -152,7 +152,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | [The Legend of Zelda: Breath of the Wild](#the-legend-of-zelda-breath-of-the-wild) | 7 | 0 | 5 | 0 | 0 | `build` → `game` ×2 |
 | [The Legend of Zelda: Echoes of Wisdom](#the-legend-of-zelda-echoes-of-wisdom) | 0 | 0 | 0 | 0 | 1 | `build` → `game` |
 | [The Legend of Zelda: Link's Awakening](#the-legend-of-zelda-links-awakening) | 1 | 0 | 0 | 0 | 1 | `build` → `game` ×2 |
-| [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 30 | 4 | 0 | 4 | `build` → `game` ×13 |
+| [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 39 | 4 | 0 | 5 | `build` → `game` ×13 |
 | [The Legend of Zelda: Tears of the Kingdom](#the-legend-of-zelda-tears-of-the-kingdom) | 0 | 0 | 9 | 0 | 0 | `game` |
 | [Xenoblade Chronicles 3](#xenoblade-chronicles-3) | 6 | 0 | 0 | 0 | 0 | `build` → `game` |
 
@@ -780,6 +780,15 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - gate 1067 at `+0x110de20`: the pouch's add of rupees to the wallet (mov w8,#0x3bd4); w28 the amount, scaled by DM_OOT_RUPEE_GAIN while above 0
   - gate 1323 at `+0x2889e60`: a shop entry's price just read into w0 (cmp x26,#8); scaled by DM_OOT_PRICE_SCALE
   - gate 1579 at `+0x3cdfc0`: the world clock's step cut to whole seconds (fcvtzs w8,s0); s0 scaled by DM_OOT_TIME_SPEED
+  - gate 1835 at `+0xd7a83c`: the event request's prologue (add x29,sp,#0x10); x1 the request, its event name at +6800: an opening's name arms DM_OOT_SKIP_OPENING
+  - gate 2091 at `+0x3b3bff0`: the timeline start storing its name (stur x8,[x29,#-0x28]); armed, x8 is a name no timeline has, so it ends unstarted (DM_OOT_SKIP_OPENING)
+  - gate 2347 at `+0xdc6cdc`: the end of the skip-allowed query (ldp x29,x30,[sp,#0x10]); armed, w0 = 1 (DM_OOT_SKIP_OPENING)
+  - gate 2603 at `+0x4c52fc`: camera lens update (fmul s8,s0,s1); s0 the vertical angle, scaled for the gameplay camera by DM_OOT_FOV
+  - gate 2859 at `+0x4ae798`: Link's movement update (ldr x10,[x10]); x19 is Link, whose character controller is kept for DM_OOT_MOVE_SPEED
+  - gate 3115 at `+0x935428`: the controller's step (mov w9,#0x42700000); x0 the controller, s0 the forward speed in metres a frame, scaled for Link by DM_OOT_MOVE_SPEED
+  - gate 3115 at `+0x9354e0`: the controller's step, its second path (mov w9,#0x42700000); as above
+  - gate 3371 at `+0x539e08`: a controller speed set in metres a second (ldr w9,[x8,#0x20]); x0 the controller, s0 scaled for Link by DM_OOT_MOVE_SPEED
+  - gate 3371 at `+0x944bf4`: a controller speed set in metres a second (ldr x8,[x0]); as above
   - frame step `+0x6e6cc4`: FPS Unlock: optional fractional update step from the host guest clock
   - frame step `+0x805bd0`: Max Resolution: optional full-scale branch of the dynamic resolution controller
   - frame step `+0xc2a36c`: Texture Pool x2: optional doubling of the initial graphics allocation
@@ -787,6 +796,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - host [oot_camera.c:25](../../dm/host/android/oot_camera.c#L25): build check
   - host [oot_foliage.c:29](../../dm/host/android/oot_foliage.c#L29): build check
   - host [oot_shadow.c:29](../../dm/host/android/oot_shadow.c#L29): build check
+  - host [oot_tweaks.c:53](../../dm/host/android/oot_tweaks.c#L53): build check
   - host [oot_wide.c:37](../../dm/host/android/oot_wide.c#L37): build check
 
 ### The Legend of Zelda: Tears of the Kingdom
