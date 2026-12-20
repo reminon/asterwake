@@ -8,7 +8,7 @@ Asterwake gate (patches.py OBS) replaces ONE instruction with "enter the host ca
 site "after" instruction N therefore becomes a gate on N + 4. The original word must be position independent (no b, bl, b.cond, cbz, tbz, adr, ldr literal); the report says
 which sites are and which are not.
 
-Usage: longshot_sites.py <main NSO> <Longshot checkout> [site name ...] [--shift 0x20000] [--tsv out.tsv]
+Usage: longshot_sites.py <main NSO> <Longshot checkout> [site name ...] [--shift 0x20000] [--tsv out.tsv] [--all] [--check-asterwake] [--dump]
        with no site names: every site of the features Asterwake ports (see FEATURES)
 Longshot's sites are GPL-3.0-or-later, as is this file."""
 import glob, os, struct, sys, tomllib
@@ -166,6 +166,29 @@ def check_asterwake(img, here):
         for d, n in votes.most_common(5): print(f'   {d:+#x}: {n} of {len(rows)} rows')
 
 
+def dump(img, ranges, rows, cap=0x600):
+    """every resolved function of the rows, word by word (disassembled when capstone is installed), the gate and every ret marked: what a gate or a stub is written from"""
+    try:
+        import capstone
+        cs = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
+    except ImportError: cs = None
+    done = set()
+    for name, at, fn, found, g, w, pi, note in rows:
+        if fn is None or fn in done: continue
+        done.add(fn)
+        end = next((e for a, e in ranges if a == fn), None)
+        span = min(end - fn, cap) if end else 0x80
+        print(f'\n=== function {fn:#x}..{fn + (end - fn if end else span):#x} (listing {span:#x} bytes), used by: ' + ', '.join(sorted({r[0] for r in rows if r[2] == fn})))
+        gates = {r[4] for r in rows if r[2] == fn and r[4] is not None}
+        for o in range(fn, fn + span, 4):
+            word = struct.unpack_from('<I', img, o)[0]
+            text = ''
+            if cs:
+                ins = next(cs.disasm(img[o:o + 4], o), None)
+                text = f'{ins.mnemonic} {ins.op_str}' if ins else '.word'
+            print(f'  {o:#9x}  {word:08x}  {text:40} {"<- gate" if o in gates else ""}{"  <- ret" if word == 0xd65f03c0 else ""}')
+
+
 def fmt(r):
     name, at, fn, found, g, w, pi, note = r
     return (f'{name:28} {at:8} fn {("%#x" % fn) if fn is not None else "-":>10}  sig {"ok" if found else ("MISMATCH" if found is False else "n/a"):8} '
@@ -176,7 +199,7 @@ def fmt(r):
 def main(argv):
     args = list(argv)
     shift, tsv = DEFAULT_SHIFT, None
-    flags = {f: f in args for f in ('--all', '--check-asterwake')}
+    flags = {f: f in args for f in ('--all', '--check-asterwake', '--dump')}
     for f in flags:
         if flags[f]: args.remove(f)
     for flag in ('--shift', '--tsv'):
@@ -201,6 +224,7 @@ def main(argv):
     ok = sum(1 for r in checked if r[3])
     print(f'signatures: {ok} of {len(checked)} match' + ('' if ok == len(checked) else '  <- a low count means the shift is wrong; try --shift'))
     for r in rows: print(fmt(r))
+    if flags['--dump']: dump(img, ranges, rows)
     if tsv:
         with open(tsv, 'w') as f:
             f.write('name\tat\tfunction\tsignature\tgate\tword\trelocatable\tnote\n')
