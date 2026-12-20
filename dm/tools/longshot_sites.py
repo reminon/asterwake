@@ -8,7 +8,7 @@ Asterwake gate (patches.py OBS) replaces ONE instruction with "enter the host ca
 site "after" instruction N therefore becomes a gate on N + 4. The original word must be position independent (no b, bl, b.cond, cbz, tbz, adr, ldr literal); the report says
 which sites are and which are not.
 
-Usage: longshot_sites.py <main NSO> <Longshot checkout> [site name ...] [--shift 0x20000] [--tsv out.tsv] [--all] [--check-asterwake] [--dump [--around 0x100]]
+Usage: longshot_sites.py <main NSO> <Longshot checkout> [site name ...] [--shift 0x20000] [--tsv out.tsv] [--all] [--check-asterwake] [--dump [--around 0x100]] [--at 0xOFFSET:0xLENGTH ...]
        with no site names: every site of the features Asterwake ports (see FEATURES)
 Longshot's sites are GPL-3.0-or-later, as is this file."""
 import glob, os, struct, sys, tomllib
@@ -206,6 +206,23 @@ def dump(img, ranges, rows, cap=0x600, around=None):
             print(f'  {o:#9x}  {word:08x}  {text:40} {"<- gate" if o in gates else ""}{"  <- ret" if word in (0xd65f03c0, 0xd65f0fff) else ""}')
 
 
+def dump_at(img, spans):
+    """raw listing of main offsets (Asterwake's own, no shift), each `START:LENGTH` in hex: a function a gate calls, a branch target"""
+    try:
+        import capstone
+        cs = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
+    except ImportError: cs = None
+    for sp in spans:
+        a, _, n = sp.partition(':')
+        start, length = int(a, 0) & ~3, int(n or '0x100', 0)
+        print(f'\n=== main+{start:#x}, {length:#x} bytes')
+        for o in range(start, min(start + length, len(img) - 3), 4):
+            word = struct.unpack_from('<I', img, o)[0]
+            ins = next(cs.disasm(img[o:o + 4], o), None) if cs else None
+            text = (f'{ins.mnemonic} {ins.op_str}' if ins else '.word') if cs else ''
+            print(f'  {o:#9x}  {word:08x}  {text:40}{"  <- ret" if word in (0xd65f03c0, 0xd65f0fff) else ""}')
+
+
 def fmt(r):
     name, at, fn, found, g, w, pi, note = r
     return (f'{name:28} {at:8} fn {("%#x" % fn) if fn is not None else "-":>10}  sig {"ok" if found else ("MISMATCH" if found is False else "n/a"):8} '
@@ -219,7 +236,9 @@ def main(argv):
     flags = {f: f in args for f in ('--all', '--check-asterwake', '--dump')}
     for f in flags:
         if flags[f]: args.remove(f)
-    around = None
+    around, at = None, []
+    while '--at' in args:
+        i = args.index('--at'); at.append(args[i + 1]); del args[i:i + 2]
     for flag in ('--shift', '--tsv', '--around'):
         if flag in args:
             i = args.index(flag); val = args[i + 1]; del args[i:i + 2]
@@ -227,6 +246,7 @@ def main(argv):
             elif flag == '--around': around = int(val, 0)
             else: tsv = val
     if len(args) < 2: sys.exit(__doc__)
+    only_at = bool(at) and len(args) == 2
     nso_path, longshot, names = args[0], args[1], args[2:]
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import nso, nso_code
@@ -236,7 +256,7 @@ def main(argv):
     sites = load_sites(longshot)
     if flags['--check-asterwake']: check_asterwake(img, os.path.dirname(os.path.abspath(__file__)))
     if flags['--all']: names = sorted((n for n, st in sites.items() if st.get('builds', {}).get(BUILD, {}).get('fn')), key=lambda n: int(sites[n]['builds'][BUILD]['fn'][2:], 16))
-    if not names: names = [n for f in FEATURES.values() for n in f]
+    if not names and not only_at: names = [n for f in FEATURES.values() for n in f]
     rows = resolve(img, ranges, sites, names, shift)
     print(f'image {nso_path}: text {mod.text_end:#x} bytes, {len(ranges)} functions in the FDE table, shift {shift:#x}')
     checked = [r for r in rows if r[3] is not None]
@@ -244,6 +264,7 @@ def main(argv):
     print(f'signatures: {ok} of {len(checked)} match' + ('' if ok == len(checked) else '  <- a low count means the shift is wrong; try --shift'))
     for r in rows: print(fmt(r))
     if flags['--dump']: dump(img, ranges, rows, around=around)
+    if at: dump_at(img, at)
     if tsv:
         with open(tsv, 'w') as f:
             f.write('name\tat\tfunction\tsignature\tgate\tword\trelocatable\tnote\n')

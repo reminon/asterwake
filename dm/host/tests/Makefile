@@ -41,6 +41,7 @@ run: $(B)/t_oodle_stream $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_t
 	$(B)/t_oot_shadow
 	$(B)/t_oot_foliage
 	$(B)/t_oot_camera
+	$(B)/t_oot_tweaks
 	$(B)/t_dkb_wide
 	$(B)/t_mkw_wide
 	$(B)/t_mtf_glyph
@@ -826,6 +827,9 @@ $(B)/t_oot_shadow: t_oot_shadow.c ../android/oot_shadow.c ../hle.h ../dm.h $(GAM
 run: $(B)/t_oot_camera
 $(B)/t_oot_camera: t_oot_camera.c ../android/oot_camera.c ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_oot_camera.c -lm -pthread
+run: $(B)/t_oot_tweaks
+$(B)/t_oot_tweaks: t_oot_tweaks.c ../android/oot_tweaks.c ../hle.h ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_oot_tweaks.c -lm -pthread
 run: $(B)/t_oot_foliage
 $(B)/t_oot_foliage: t_oot_foliage.c ../android/oot_foliage.c ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_oot_foliage.c -lm -pthread

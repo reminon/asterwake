@@ -152,7 +152,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | [The Legend of Zelda: Breath of the Wild](#the-legend-of-zelda-breath-of-the-wild) | 7 | 0 | 5 | 0 | 0 | `build` → `game` ×2 |
 | [The Legend of Zelda: Echoes of Wisdom](#the-legend-of-zelda-echoes-of-wisdom) | 0 | 0 | 0 | 0 | 1 | `build` → `game` |
 | [The Legend of Zelda: Link's Awakening](#the-legend-of-zelda-links-awakening) | 1 | 0 | 0 | 0 | 1 | `build` → `game` ×2 |
-| [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 23 | 4 | 0 | 3 | `build` → `game` ×13 |
+| [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 30 | 4 | 0 | 4 | `build` → `game` ×13 |
 | [The Legend of Zelda: Tears of the Kingdom](#the-legend-of-zelda-tears-of-the-kingdom) | 0 | 0 | 9 | 0 | 0 | `game` |
 | [Xenoblade Chronicles 3](#xenoblade-chronicles-3) | 6 | 0 | 0 | 0 | 0 | `build` → `game` |
 
@@ -773,10 +773,18 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - gate 298 at `+0x37c328`: stick input update, taking its flags (mov x21,x2): bit 1 negates the yaw axis, bit 2 the pitch axis
   - gate 4901 at `+0x4747dc`: scene manager view update, before the fog constants (ldr x8,[x19,#0xc98], the main sky); x19 the manager
   - gate 5413 at `+0x6428a4`: scene draw, before the sky's constants (ldr x0,[x21,#0xc98], the main sky); x21 the manager
+  - gate 43 at `+0xafe1b4`: text pane letter step, loading the letter count (ldrh w9,[x19,#0x6e]); s0 the step time, scaled by DM_OOT_TEXT_SPEED
+  - gate 299 at `+0x49dcf8`: damage's compare-and-swap of an actor's life (cas w11,w12,[x13]); Link's life: Invincible, Damage taken change w12
+  - gate 555 at `+0x49ded0`: the other compare-and-swap of a life (cas w11,w12,[x13]); the same, the hit being w11-w12
+  - gate 811 at `+0x482930`: fall damage, just after it was loaded into w8 (mov w9,#0x400); w8 scaled by DM_OOT_FALL_DAMAGE
+  - gate 1067 at `+0x110de20`: the pouch's add of rupees to the wallet (mov w8,#0x3bd4); w28 the amount, scaled by DM_OOT_RUPEE_GAIN while above 0
+  - gate 1323 at `+0x2889e60`: a shop entry's price just read into w0 (cmp x26,#8); scaled by DM_OOT_PRICE_SCALE
+  - gate 1579 at `+0x3cdfc0`: the world clock's step cut to whole seconds (fcvtzs w8,s0); s0 scaled by DM_OOT_TIME_SPEED
   - frame step `+0x6e6cc4`: FPS Unlock: optional fractional update step from the host guest clock
   - frame step `+0x805bd0`: Max Resolution: optional full-scale branch of the dynamic resolution controller
   - frame step `+0xc2a36c`: Texture Pool x2: optional doubling of the initial graphics allocation
   - frame step `+0x3b4f074`: frame step: the frame-rate controller's interval and fps follow the host's vsyncs (state page target fps; 0 = the game's own choice)
+  - host [oot_camera.c:25](../../dm/host/android/oot_camera.c#L25): build check
   - host [oot_foliage.c:29](../../dm/host/android/oot_foliage.c#L29): build check
   - host [oot_shadow.c:29](../../dm/host/android/oot_shadow.c#L29): build check
   - host [oot_wide.c:37](../../dm/host/android/oot_wide.c#L37): build check

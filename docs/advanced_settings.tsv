@@ -343,13 +343,20 @@ DM_OODLE_SOCKET	internal	Packing			text			both						set by the launcher during P
 DM_OOT_CAMERA_INVERT_X	advanced	Input	Invert camera left-right	the camera turns the wrong way when you push the right stick sideways	toggle	Off=0;On=1	Off (the game's own direction)	game	Not tested on a device yet.			0400486024DEC000			
 DM_OOT_CAMERA_INVERT_Y	advanced	Input	Invert camera up-down	the camera looks the wrong way when you push the right stick up or down	toggle	Off=0;On=1	Off (the game's own direction)	game	Not tested on a device yet.			0400486024DEC000			
 DM_OOT_CAMERA_SPEED	advanced	Input	Camera speed	the right stick turns the camera too slowly or too fast	choice	Slower (0.5)=0.5;A little faster (1.5)=1.5;Faster (2)=2;Much faster (3)=3	Full (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
+DM_OOT_DAMAGE_TAKEN	advanced	Game	Damage taken	the game is too hard or too easy	choice	None (0)=0;Half (0.5)=0.5;Double (2)=2;Quadruple (4)=4	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
+DM_OOT_FALL_DAMAGE	advanced	Game	Fall damage	falls hurt more or less than you want	choice	None (0)=0;Half (0.5)=0.5;Double (2)=2	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_FOLIAGE_DISTANCE	friendly	Graphics	Foliage distance	the game is slow where there is grass, bushes or trees (a shorter distance draws less of them)	choice	Long (75%)=75;Medium (50%)=50;Short (35%)=35	Full (the game's own)	game	Grass, bushes and small trees end nearer and appear as you walk.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_FPS_UNLOCK	developer	Performance			text			both							
+DM_OOT_INVINCIBLE	advanced	Game	Invincible	you want to explore or look around without dying	toggle	Off=0;On=1	Off (the game's own)	game	Not tested on a device yet.			0400486024DEC000			
 DM_OOT_LOD_SCALE	friendly	Graphics	Model detail distance	the game is slow in a town or field (models switch to simpler versions nearer)	choice	A little nearer (0.75)=0.75;Nearer (0.5)=0.5;Much nearer (0.3)=0.3	Full (the game's own)	game	Distant people, buildings and props look simpler and may change as you walk closer.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_MAX_RESOLUTION	developer	Game			text			both							
+DM_OOT_PRICE_SCALE	advanced	Game	Shop prices	shops cost too much	choice	Free (0)=0;Half (0.5)=0.5;Double (2)=2	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
+DM_OOT_RUPEE_GAIN	advanced	Game	Rupee gain	rupees come too slowly	choice	Double (2)=2;Five times (5)=5;Ten times (10)=10	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_SHADOW_RANGE	friendly	Graphics	Shadow range	the game is slow in a field or town (a shorter range draws fewer shadow casters)	choice	Long (500)=500;Medium (200)=200;Short (100)=100;Very short (50)=50	Full (the game's own)	game	Shadows end nearer to Link; at Short and Very short distant shadows stop at a line.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_SHORT_YIELD	developer	Game			text			both							
 DM_OOT_TEXTURE_POOL_X2	developer	Memory			text			both							
+DM_OOT_TEXT_SPEED	advanced	Game	Text speed	dialogue is slow	choice	2x=2;4x=4;Instant=1000000	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
+DM_OOT_TIME_SPEED	advanced	Game	Time of day	you want a fixed time of day or days to pass faster	choice	Stopped (0)=0;Slower (0.5)=0.5;Faster (5)=5;Much faster (30)=30	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_WIDE_KEEP	developer	Diagnostics			text			both							
 DM_OPMODE	developer	Game			text			both							
 DM_OVERLAY	developer	Game			text			both							

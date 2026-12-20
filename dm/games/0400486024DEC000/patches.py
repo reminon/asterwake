@@ -76,6 +76,20 @@ OBS['e0f3ccfaf50065ae4ea01eb5aeb13b1a'] += [
     (0x6428a4, _OOT_FOG | 21 << 8, 'f9464ea0', "scene draw, before the sky's constants (ldr x0,[x21,#0xc98], the main sky); x21 the manager"),
 ]
 
+# v131072 main: single-value tweaks (Game settings > Advanced; dm/host/android/oot_tweaks.c, GPL-3.0-or-later). Each gate is on one instruction whose original word is position independent;
+# the callback changes a register before it runs. Parameter = the kind in oot_tweaks.c. Sites and idea: Longshot (GPL-3.0) text.letterStep, player.lifeHit / lifeWrite, rules.fall /
+# rupees / price and frame.wholeTimeOfDay, same game build (main e0f3ccfa...)
+_OOT_TWEAKS = 43   # OBS_OOT_TWEAKS in dm/host/dm.h
+OBS['e0f3ccfaf50065ae4ea01eb5aeb13b1a'] += [
+    (0xafe1b4, _OOT_TWEAKS | 0 << 8, '7940de69', 'text pane letter step, loading the letter count (ldrh w9,[x19,#0x6e]); s0 the step time, scaled by DM_OOT_TEXT_SPEED'),
+    (0x49dcf8, _OOT_TWEAKS | 1 << 8, '88ab7dac', "damage's compare-and-swap of an actor's life (cas w11,w12,[x13]); Link's life: Invincible, Damage taken change w12"),
+    (0x49ded0, _OOT_TWEAKS | 2 << 8, '88ab7dac', "the other compare-and-swap of a life (cas w11,w12,[x13]); the same, the hit being w11-w12"),
+    (0x482930, _OOT_TWEAKS | 3 << 8, '52808009', "fall damage, just after it was loaded into w8 (mov w9,#0x400); w8 scaled by DM_OOT_FALL_DAMAGE"),
+    (0x110de20, _OOT_TWEAKS | 4 << 8, '52877a88', "the pouch's add of rupees to the wallet (mov w8,#0x3bd4); w28 the amount, scaled by DM_OOT_RUPEE_GAIN while above 0"),
+    (0x2889e60, _OOT_TWEAKS | 5 << 8, 'f100235f', "a shop entry's price just read into w0 (cmp x26,#8); scaled by DM_OOT_PRICE_SCALE"),
+    (0x3cdfc0, _OOT_TWEAKS | 6 << 8, '1e380008', "the world clock's step cut to whole seconds (fcvtzs w8,s0); s0 scaled by DM_OOT_TIME_SPEED"),
+]
+
 from nso_asm import ADRP, B
 
 def lichii_options(ctx):
