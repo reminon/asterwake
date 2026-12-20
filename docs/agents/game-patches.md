@@ -152,7 +152,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
 | [The Legend of Zelda: Breath of the Wild](#the-legend-of-zelda-breath-of-the-wild) | 7 | 0 | 5 | 0 | 0 | `build` → `game` ×2 |
 | [The Legend of Zelda: Echoes of Wisdom](#the-legend-of-zelda-echoes-of-wisdom) | 0 | 0 | 0 | 0 | 1 | `build` → `game` |
 | [The Legend of Zelda: Link's Awakening](#the-legend-of-zelda-links-awakening) | 1 | 0 | 0 | 0 | 1 | `build` → `game` ×2 |
-| [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 39 | 4 | 0 | 5 | `build` → `game` ×13 |
+| [The Legend of Zelda: Ocarina of Time](#the-legend-of-zelda-ocarina-of-time) | 1 | 40 | 4 | 0 | 5 | `build` → `game` ×13 |
 | [The Legend of Zelda: Tears of the Kingdom](#the-legend-of-zelda-tears-of-the-kingdom) | 0 | 0 | 9 | 0 | 0 | `game` |
 | [Xenoblade Chronicles 3](#xenoblade-chronicles-3) | 6 | 0 | 0 | 0 | 0 | `build` → `game` |
 
@@ -756,6 +756,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - gate 31 at `+0x23b9a8`: inlined projection update (ldp s0,s3,[x0,#0xac]); x0 the projection
   - gate 543 at `+0x33b82c`: inlined projection update (ldp s0,s1,[x2,#0xac]); x2 the projection
   - gate 8223 at `+0x774368`: UI canvas matrix product (ldp q1,q4,[x2], the projection rows; x0 the canvas, x2 pointed at a scaled copy for the full-screen UI projection)
+  - gate 40991 at `+0x2d13a4`: a menu screen's update (stp x20,x19,[sp,#0x70], f_802f1380 + 0x24, x0 the screen): the gameplay HUD screens' projections follow DM_OOT_HUD_HIDE / _SCALE / _SHIFT live
   - gate 23839 at `+0x3b5c758`: movie layer draw, after its viewport struct at x29-0x28 is built (ldp x9,x8,[x19,#0x18]); the viewport pulled into the middle 16:9
   - gate 24607 at `+0x284824`: save picture: the viewport helper's SetViewport call (ldr x8,[x8]; x1..x4 = x, y, w, h); the middle 16:9 fills the texture
   - gate 37663 at `+0x4753c8`: scene manager view update (ldrb w8,[x24,x20]); x19 the manager, whose LOD start coefficient (+0xd90) and ModelLodParam MaxLevelDistScale are scaled
@@ -796,7 +797,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
   - host [oot_camera.c:25](../../dm/host/android/oot_camera.c#L25): build check
   - host [oot_foliage.c:29](../../dm/host/android/oot_foliage.c#L29): build check
   - host [oot_shadow.c:29](../../dm/host/android/oot_shadow.c#L29): build check
-  - host [oot_tweaks.c:53](../../dm/host/android/oot_tweaks.c#L53): build check
+  - host [oot_tweaks.c:54](../../dm/host/android/oot_tweaks.c#L54): build check
   - host [oot_wide.c:37](../../dm/host/android/oot_wide.c#L37): build check
 
 ### The Legend of Zelda: Tears of the Kingdom

@@ -27,6 +27,7 @@ OBS = {
     (0x33b82c, _OOT_WIDE | 2 << 8, '2d558440', 'inlined projection update (ldp s0,s1,[x2,#0xac]); x2 the projection'),
     # the 2D layer, kind in the parameter's bits from 5 up (1 HUD, 2 movie, 3 save picture): kept in the middle 16:9 of a picture of another shape
     (0x774368, _OOT_WIDE | 1 << 13, 'ad401041', 'UI canvas matrix product (ldp q1,q4,[x2], the projection rows; x0 the canvas, x2 pointed at a scaled copy for the full-screen UI projection)'),
+    (0x2d13a4, _OOT_WIDE | 5 << 13, 'a9074ff4', "a menu screen's update (stp x20,x19,[sp,#0x70], f_802f1380 + 0x24, x0 the screen): the gameplay HUD screens' projections follow DM_OOT_HUD_HIDE / _SCALE / _SHIFT live"),
     (0x3b5c758, _OOT_WIDE | (2 << 5 | 29) << 8, 'a941a269', 'movie layer draw, after its viewport struct at x29-0x28 is built (ldp x9,x8,[x19,#0x18]); the viewport pulled into the middle 16:9'),
     (0x284824, _OOT_WIDE | 3 << 13, 'f9400108', 'save picture: the viewport helper\'s SetViewport call (ldr x8,[x8]; x1..x4 = x, y, w, h); the middle 16:9 fills the texture'),
     # model LOD distance (kind 4; DM_OOT_LOD_SCALE): the graphics scene manager's per-frame view update, just after it stored its LOD distance offset (+0xd8c); x19 the manager

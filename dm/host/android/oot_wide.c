@@ -186,7 +186,7 @@ static void hud(uint64_t *r) {
     for (int k = 0; k < 6; k++) if (base && vt == base + GAMEPLAY_HUD[k]) gameplay = 1;
     int whole = bit >= 0 && (g_keep >> bit & 1);
     double k = 1, dx = 0, dy = 0;
-    int mod = gameplay ? hud_mod(&k, &dx, &dy) : 0;
+    int mod = 0;   // the gameplay HUD's hide, scale and shift are the update hook's (hud_live): they follow the switches live
     if ((a || gameplay) && atomic_load_explicit(&g_nlogged, memory_order_relaxed) < 16) {   // each screen, once (a few races log twice at worst)
         unsigned i, n = atomic_load_explicit(&g_nlogged, memory_order_relaxed);
         for (i = 0; i < n; i++) if (atomic_load_explicit(&g_logged[i], memory_order_relaxed) == vt) break;
@@ -211,6 +211,54 @@ static void hud(uint64_t *r) {
         t_rows[7] += (float)(2 * dy);
     }
     r[2] = (uint64_t)(uintptr_t)t_rows;
+}
+
+// A gameplay HUD screen's update is about to run (x0 the screen, main+0x2d13a4: Longshot's menu.update site, f_802f1380 + 0x24). The screen keeps its canvas's two 4x4 projections at +0x1c0 (the
+// second flips up); the draw reads them, so the player's hide (the four scales zeroed, as Longshot collapses a screen), scale (every element of both x and y rows times k, about the picture's middle)
+// and shift (the translation, 2 across and 2 up) are written there at every update, from the projections as the game left them, and put back when the switches are off. A projection the game
+// rewrote since (not what was written here last) becomes the new original. The screens are told apart by their vtable, so no other screen is touched.
+#define HUD_LIVE_MAX 8
+static struct { uint64_t screen; int have; float orig[16], wrote[16]; } g_live[HUD_LIVE_MAX];
+static const int LIVE_IDX[16] = {0,1,2,3, 4,5,6,7, 16,17,18,19, 20,21,22,23};
+static _Atomic int g_live_logged;
+static void hud_live(uint64_t *r) {
+    uint64_t sc = r[0], base = (uint64_t)(uintptr_t)main_base();
+    if (!base || !sc || (sc & 7)) return;
+    uint64_t vt; memcpy(&vt, (void *)(uintptr_t)sc, 8);
+    int gameplay = 0;
+    for (int i = 0; i < 6; i++) if (vt == base + GAMEPLAY_HUD[i]) gameplay = 1;
+    if (!gameplay) return;
+    float cur[32];
+    memcpy(cur, (void *)(uintptr_t)(sc + 0x1c0), sizeof cur);
+    int slot = -1;
+    for (int i = 0; i < HUD_LIVE_MAX; i++) if (g_live[i].have && g_live[i].screen == sc) slot = i;
+    if (slot < 0) for (int i = 0; i < HUD_LIVE_MAX && slot < 0; i++) if (!g_live[i].have) slot = i;
+    if (slot < 0) return;
+    float *orig = g_live[slot].orig;
+    int mine = g_live[slot].have && g_live[slot].screen == sc;
+    if (mine) { for (int i = 0; i < 16; i++) if (cur[LIVE_IDX[i]] != g_live[slot].wrote[i]) { mine = 0; break; } }
+    if (!mine) {   // not what this hook wrote: the game's own (or a first sight), the new original
+        for (int i = 0; i < 16; i++) orig[i] = cur[LIVE_IDX[i]];
+        if (!(orig[0] > 0 && isfinite(orig[0]) && orig[5] > 0 && isfinite(orig[5]) && orig[8] == orig[0] && orig[13] == -orig[5])) { g_live[slot].have = 0; return; }   // not a canvas projection pair
+        memcpy(g_live[slot].wrote, orig, 16 * sizeof(float));
+    }
+    double k = 1, dx = 0, dy = 0;
+    int mod = hud_mod(&k, &dx, &dy);
+    float want[16];
+    memcpy(want, orig, sizeof want);
+    if (mod == 2) { want[0] = 0; want[5] = 0; want[8] = 0; want[13] = 0; }
+    else if (mod) {
+        for (int i = 0; i < 16; i++) want[i] *= (float)k;
+        want[3] += (float)(2 * dx); want[7] += (float)(2 * dy); want[11] += (float)(2 * dx); want[15] += (float)(2 * dy);
+    }
+    g_live[slot].have = 1; g_live[slot].screen = sc;
+    int same = 1;
+    for (int i = 0; i < 16; i++) if (want[i] != cur[LIVE_IDX[i]]) { same = 0; break; }
+    if (same) { memcpy(g_live[slot].wrote, want, sizeof want); return; }
+    for (int i = 0; i < 16; i++) wrf(sc + 0x1c0 + 4 * LIVE_IDX[i], want[i]);
+    memcpy(g_live[slot].wrote, want, sizeof want);
+    if (!(atomic_fetch_or_explicit(&g_live_logged, 1 << (mod == 2 ? 0 : mod ? 1 : 2), memory_order_relaxed) >> (mod == 2 ? 0 : mod ? 1 : 2) & 1))
+        LOG("oot wide: gameplay HUD %s (screen vtable main+%#llx)", mod == 2 ? "hidden" : mod ? "scaled / shifted" : "back as the game made it", (unsigned long long)(vt - base));
 }
 
 static _Atomic int g_movie_logged;
@@ -244,7 +292,7 @@ static void thumb(uint64_t *r) {
     }
 }
 
-// The gate number's upper bits (param): the site kind from bit 5 (0 camera, 1 HUD, 2 movie, 3 save picture, 4 model LOD: the scene manager in the register of bits 0-4), the register of a camera site in bits 0-4 (patches.py)
+// The gate number's upper bits (param): the site kind from bit 5 (0 camera, 1 HUD, 2 movie, 3 save picture, 5 a gameplay HUD screen's update, 4 model LOD: the scene manager in the register of bits 0-4), the register of a camera site in bits 0-4 (patches.py)
 static void oot_wide_gate(uint64_t *r, int param) {
     if (param < 0) return;
     switch (param >> 5) {
@@ -253,6 +301,7 @@ static void oot_wide_gate(uint64_t *r, int param) {
     case 2: movie(r); break;
     case 3: thumb(r); break;
     case 4: if ((param & 31) <= 28) lod_fix(r[param & 31]); break;
+    case 5: hud_live(r); break;
     }
 }
 

@@ -230,7 +230,33 @@ static void lod_check(int which) {   // 0 unset, 1 junk, 2 "0.05" (below 0.1), 3
     assert(rdf((uintptr_t)odd + M_LOD_START) == 0.0f);
 }
 
+// The gameplay HUD screens' update hook: hide, scale and shift written into the screen's projections from what the game left, undone exactly, a rewrite by the game taken as the new original, other screens untouched
+static void live_check(void) {
+    g_nmod = 1; strcpy(g_mod[0].name, "main"); strcpy(g_mod[0].build_id, OOT_MAIN_BUILD);
+    static uint8_t img[0x5000000] __attribute__((aligned(16)));
+    g_mod[0].base = img;
+    _Alignas(16) uint8_t scr[0x400] = {0};
+    uint64_t vt = (uint64_t)(uintptr_t)img + GAMEPLAY_HUD[0]; memcpy(scr, &vt, 8);
+    float *m = (float *)(scr + 0x1c0);
+    m[0] = 2.f/3840; m[5] = 2.f/2160; m[3] = -1; m[7] = 1; m[16] = m[0]; m[21] = -m[5]; m[19] = -1; m[23] = -1;
+    float o[32]; memcpy(o, m, sizeof o);
+    uint64_t r[31] = {0}; r[0] = (uintptr_t)scr;
+    #define UP() do { callbacks[OBS_OOT_WIDE](r, 5 << 5); } while (0)
+    unsetenv("DM_OOT_HUD_HIDE"); UP(); assert(!memcmp(o, m, sizeof o));
+    setenv("DM_OOT_HUD_HIDE", "1", 1); UP(); assert(m[0] == 0 && m[5] == 0 && m[16] == 0 && m[21] == 0 && m[3] == -1);
+    UP(); assert(m[0] == 0);                       // again: still the original remembered
+    setenv("DM_OOT_HUD_HIDE", "0", 1); UP(); assert(!memcmp(o, m, sizeof o));   // back exactly
+    setenv("DM_OOT_HUD_SCALE", "0.5", 1); setenv("DM_OOT_HUD_SHIFT_X", "0.1", 1); UP();
+    assert(m[0] == o[0] * .5f && m[5] == o[5] * .5f && m[3] == -.5f + .2f && m[7] == .5f && m[16] == o[16] * .5f);
+    UP(); assert(m[0] == o[0] * .5f);               // not applied twice
+    m[0] = 4.f/3840; m[5] = 4.f/2160; m[3] = -1; m[7] = 1; m[16] = m[0]; m[21] = -m[5]; m[19] = -1; m[23] = -1; memcpy(o, m, sizeof o);   // the game rewrote it: the new original
+    UP(); assert(m[0] == o[0] * .5f);
+    unsetenv("DM_OOT_HUD_SCALE"); unsetenv("DM_OOT_HUD_SHIFT_X"); UP(); assert(m[0] == o[0] && m[3] == -1);
+    uint64_t vt2 = (uint64_t)(uintptr_t)img + 0x1234; memcpy(scr, &vt2, 8); setenv("DM_OOT_HUD_HIDE", "1", 1); UP(); assert(m[0] == o[0]);   // another screen: untouched
+}
+
 int main(void) {
+    { pid_t child = fork(); assert(child >= 0); if (!child) { live_check(); _exit(0); } int status; assert(waitpid(child, &status, 0) == child); if (!WIFEXITED(status) || WEXITSTATUS(status)) { fprintf(stderr, "oot hud live case failed\n"); return 1; } puts("oot wide: HUD update hook cases passed"); }
     for (int i = 0; i < 8; i++) {
         pid_t child = fork();
         assert(child >= 0);
