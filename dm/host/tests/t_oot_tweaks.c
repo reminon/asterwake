@@ -209,14 +209,24 @@ static void check(int which) {
         memset(&g, 0, sizeof g); g.r[19] = 0; set_s(g.r, 0, 1.0f); gate(&g, K_FOV); assert(get_s(g.r, 0) == 1.0f);
         break;
     }
-    case 12: {   // movement speed: only Link's controller, only speeds up to 15 m/s, in both units
+    case 12: {   // movement speed: only the controlled Link's controller, only speeds up to 15 m/s, in both units
         g_mod[0].base = img;
         uint64_t b = (uintptr_t)img, p;
-        uint8_t *link = img + 0x200000, *a = img + 0x200100, *c2 = img + 0x200200, *c3 = img + 0x200300, *ctrl = img + 0x200400, *other = img + 0x200500;
-        p = (uintptr_t)a; memcpy(link + 0x50, &p, 8);
+        uint8_t *link = img + 0x200000, *actor = img + 0x200080, *comp = img + 0x200100, *a = img + 0x200180, *c2 = img + 0x200200, *c3 = img + 0x200300, *ctrl = img + 0x200400, *other = img + 0x200500;
+        uint8_t *mgr = img + 0x200600, *ctl = img + 0x200700, *holder = img + 0x200800;
+        p = b + OFF_LINK_CLASS; memcpy(link, &p, 8);
+        p = (uintptr_t)actor; memcpy(link + 0x18, &p, 8);
+        p = (uintptr_t)comp; memcpy(actor + 0x270, &p, 8);
+        p = (uintptr_t)a; memcpy(comp + 0x50, &p, 8);
         p = (uintptr_t)c2; memcpy(a + 0x20, &p, 8);
         p = (uintptr_t)c3; memcpy(c2 + 0x10, &p, 8);
         p = (uintptr_t)ctrl; memcpy(c3 + 0x08, &p, 8);
+        p = (uintptr_t)holder; memcpy(img + OFF_ACTOR_MGR_HOLDER, &p, 8);
+        p = (uintptr_t)mgr; memcpy(holder, &p, 8);
+        p = b + OFF_ACTOR_MGR_CLASS; memcpy(mgr, &p, 8);
+        p = (uintptr_t)ctl; memcpy(mgr + 0x470, &p, 8);
+        p = b + OFF_CONTROLLED_CLASS; memcpy(ctl, &p, 8);
+        p = (uintptr_t)actor; memcpy(ctl + 0x18, &p, 8);   // the controlled one's actor is this Link's
         memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)link; setenv("DM_OOT_MOVE_SPEED", "2", 1);
         gate(&g, K_LINK);   // the controller has no vtable yet: not kept
         memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 0.1f); gate(&g, K_SPEED_FRAME); assert(get_s(g.r, 0) == 0.1f);
@@ -228,6 +238,13 @@ static void check(int which) {
         memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 4.0f); gate(&g, K_SPEED_SECOND); assert(get_s(g.r, 0) == 8.0f);
         memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 55.0f); gate(&g, K_SPEED_SECOND); assert(get_s(g.r, 0) == 55.0f);
         memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, NAN); gate(&g, K_SPEED_SECOND); assert(isnan(get_s(g.r, 0)));
+        // a Link the player does not control must not take the controller
+        uint8_t *link2 = img + 0x201000, *actor2 = img + 0x201080;
+        p = b + OFF_LINK_CLASS; memcpy(link2, &p, 8); p = (uintptr_t)actor2; memcpy(link2 + 0x18, &p, 8);
+        p = (uintptr_t)comp; memcpy(actor2 + 0x270, &p, 8);
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)other; set_s(g.r, 0, 0.1f); gate(&g, K_SPEED_FRAME); assert(get_s(g.r, 0) == 0.1f);
+        memset(&g, 0, sizeof g); g.r[19] = (uintptr_t)link2; gate(&g, K_LINK);
+        memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 0.1f); gate(&g, K_SPEED_FRAME); assert(get_s(g.r, 0) == 0.2f);   // still the controlled Link's
         setenv("DM_OOT_MOVE_SPEED", "5", 1);   // out of range
         memset(&g, 0, sizeof g); g.r[0] = (uintptr_t)ctrl; set_s(g.r, 0, 4.0f); gate(&g, K_SPEED_SECOND); assert(get_s(g.r, 0) == 4.0f);
         break;

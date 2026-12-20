@@ -34,7 +34,8 @@
 //   K_FOV 10          main+0x4c52fc (`fmul s8, s0, s1`, camera lens update main+0x4c48c0): s0 the vertical angle just loaded from [x19+0x13c], x19 the camera. Scaled (and kept within 5 to
 //                   140 degrees) only for the gameplay camera: its first view is a sead::LookAtCamera and the main camera manager's first camera's view, and no event plays. The lens fields
 //                   written after it (+0xa0..+0xac) follow from s0.
-//   K_LINK 11         main+0x4ae798 (`ldr x10, [x10]` in Link's movement update): x19 is Link. His character controller (chain +0x50, +0x20, +0x10, +0x08, its vtable checked) is kept.
+//   K_LINK 11         main+0x4ae798 (`ldr x10, [x10]` in Link's movement update): x19 is Link, the one the actor manager says the player controls ([Link+0x18] the actor, [actor+0x270] the components).
+//                   His character controller (components chain +0x50, +0x20, +0x10, +0x08, its vtable checked) is kept.
 //   K_SPEED_FRAME 12  main+0x935428 and +0x9354e0 (`mov w9, #0x42700000` in the controller's step, main+0x9352f0): x0 the controller, s0 the forward speed in metres a frame.
 //   K_SPEED_SECOND 13 main+0x539e08 (`ldr w9, [x8, #0x20]`...) and +0x944bf4: the same, s0 in metres a second. Only Link's own controller, and only a speed up to 15 m/s (a ledge climb
 //                   sets about 55), is scaled; a scene's walk is scaled too (Longshot leaves it: it reads whether the stick is held, not read here).
@@ -128,6 +129,10 @@ static void life_gate(uint64_t *r, int kind) {
 #define OFF_EVENT_HOLDER 0x4c7e090   // Longshot 0x84c9e090: the same for the event manager (its active event at +104)
 #define OFF_LOOKAT_VT 0x4bf8a88      // sead::LookAtCamera's vtable
 #define OFF_CONTROLLER_VT 0x4c34f10  // the character controller's vtable
+#define OFF_LINK_CLASS 0x4b4dfc0     // Link's class
+#define OFF_ACTOR_MGR_HOLDER 0x4c7e0d0   // a pointer to the actor manager's pointer
+#define OFF_ACTOR_MGR_CLASS 0x4bdfe68
+#define OFF_CONTROLLED_CLASS 0x4b49698   // the class of the manager's controlled one (its actor at +0x18)
 static const char SKIP_NAME[] = "~skip~";   // a timeline name nothing has
 
 static uint8_t *main_base(void) { for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) return g_mod[i].base; return NULL; }
@@ -206,12 +211,19 @@ static void gate2(uint64_t *r, int kind) {
         break;
     }
     case K_LINK: {
+        // x19 is Link (the object the player's movement update runs on): its class, the actor manager's controlled one naming the same actor, then actor +0x270 the components
+        // and the controller from them (Longshot's player_controller)
         uint8_t *base = main_base();
-        uint64_t p = r[19], vt;
+        uint64_t link = r[19], b = (uint64_t)(uintptr_t)base, v, holder, mgr, ctl, actor, ca, p;
         static const unsigned chain[4] = {0x50, 0x20, 0x10, 0x08};
         if (!env_factor("DM_OOT_MOVE_SPEED", 0.25, 4, &f) || !base || !build_ok()) return;
+        if (!rd64(link, 0, &v) || v != b + OFF_LINK_CLASS) return;
+        if (!rd64(b + OFF_ACTOR_MGR_HOLDER, 0, &holder) || !rd64(holder, 0, &mgr) || !rd64(mgr, 0, &v) || v != b + OFF_ACTOR_MGR_CLASS) return;
+        if (!rd64(mgr, 0x470, &ctl) || !rd64(ctl, 0, &v) || v != b + OFF_CONTROLLED_CLASS) return;
+        if (!rd64(ctl, 0x18, &ca) || !rd64(link, 0x18, &actor) || actor != ca) return;   // the Link the player does not control is left alone
+        if (!rd64(actor, 0x270, &p)) return;
         for (int i = 0; i < 4 && p; i++) { uint64_t q; if (!rd64(p, chain[i], &q)) { p = 0; break; } p = q; }
-        if (p && rd64(p, 0, &vt) && vt == (uint64_t)(uintptr_t)base + OFF_CONTROLLER_VT) { if (g_link_ctrl != p) told(kind, "link controller found", 0, 1); g_link_ctrl = p; }
+        if (p && rd64(p, 0, &v) && v == b + OFF_CONTROLLER_VT) { if (g_link_ctrl != p) told(kind, "link controller found", 0, 1); g_link_ctrl = p; }
         break;
     }
     case K_SPEED_FRAME: speed_gate(r, kind, 0); break;

@@ -547,8 +547,15 @@ final class SidePanel extends FrameLayout {
     }
     /** The first row of the section (null: it has none) */
     private View firstRow() {
-        java.util.ArrayList<View> l = box.getFocusables(View.FOCUS_FORWARD);
+        java.util.ArrayList<View> l = new java.util.ArrayList<>();
+        collectRows(box, l);
         return !l.isEmpty() ? l.get(0) : null;
+    }
+    /** The section's focusable views in layout order. Not View.getFocusables: in touch mode it leaves out every row, so a controller found none after a touch */
+    private static void collectRows(View v, java.util.ArrayList<View> out) {
+        if (v.getVisibility() != View.VISIBLE || !v.isEnabled()) return;
+        if (v.isFocusable()) out.add(v);
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) collectRows(((ViewGroup) v).getChildAt(i), out);
     }
 
     /** The focus frame: a lilac outline on the focused row of the section (not in touch mode, where nothing has the focus) */
