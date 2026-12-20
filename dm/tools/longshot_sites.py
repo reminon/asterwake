@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Resolve Longshot's hook sites (game/sites/sites.toml and game/mods/*/sites.toml of a Longshot checkout) against an Ocarina of Time (Switch 2) main, for Asterwake's
+observation gates. Read-only: it changes nothing and writes only the report.
+
+Longshot names a site by a function (f_8XXXXXXX, Ghidra's address, main + 0x80000000 + SHIFT) and an offset, and checks the instructions around it (its signature). An
+Asterwake gate (patches.py OBS) replaces ONE instruction with "enter the host callback, run the original, jump back", so the callback runs BEFORE that instruction; a Longshot
+site "after" instruction N therefore becomes a gate on N + 4. The original word must be position independent (no b, bl, b.cond, cbz, tbz, adr, ldr literal); the report says
+which sites are and which are not.
+
+Usage: longshot_sites.py <main NSO> <Longshot checkout> [site name ...] [--shift 0x20000] [--tsv out.tsv]
+       with no site names: every site of the features Asterwake ports (see FEATURES)
+Longshot's sites are GPL-3.0-or-later, as is this file."""
+import glob, os, struct, sys, tomllib
+
+BUILD = 'e0f3ccfa'
+DEFAULT_SHIFT = 0x20000   # Longshot's f_80XXXXXX = Asterwake's main + 0x80000000 + SHIFT; seen in 3 sites both projects name (shadow cascade fit, projection update, camera update)
+
+# the sites of each feature Asterwake ports (names are Longshot's)
+FEATURES = {
+    'camera speed': ['camera.yawSpeed', 'camera.pitchSpeed', 'camera.yawSpeedLevel2', 'camera.pitchSpeedLevel2'],
+    'camera turn (invert)': ['camera.turnYaw', 'camera.turnPitch'],
+    'camera centering': ['camera.followYaw'],
+    'skip opening': ['opening.request', 'opening.timeline', 'opening.skipQuery', 'event.skip'],
+    'field of view': ['camera.lens'],
+    'sprint / walk / movement speed': ['player.speedMove', 'player.speedMoveOther', 'player.speedSet', 'player.speedSetComponent'],
+    'text': ['text.set', 'text.boxDraw', 'text.boxLayout', 'text.opened'],
+}
+
+
+def parse_sig(sig):
+    """'54000001/ff00001f aa1703e0' -> [(word, mask)]"""
+    out = []
+    for tok in sig.split():
+        w, _, m = tok.partition('/')
+        out.append((int(w, 16), int(m, 16) if m else 0xffffffff))
+    return out
+
+
+def sig_at(img, off, sig):
+    """does the image hold the signature at off (word index masks applied)?"""
+    pat = parse_sig(sig)
+    if off < 0 or off + 4 * len(pat) > len(img): return False
+    for i, (w, m) in enumerate(pat):
+        if struct.unpack_from('<I', img, off + 4 * i)[0] & m != w & m: return False
+    return True
+
+
+def pc_relative(w):
+    """is the instruction word one a relocated copy would break?"""
+    return (w & 0xfc000000 in (0x14000000, 0x94000000)        # b, bl
+            or w & 0xff000010 == 0x54000000                    # b.cond
+            or w & 0x7e000000 in (0x34000000, 0x36000000)      # cbz / cbnz, tbz / tbnz
+            or w & 0x1f000000 == 0x10000000                    # adr, adrp
+            or w & 0x3b000000 == 0x18000000)                   # ldr literal
+
+
+def load_sites(longshot):
+    sites = {}
+    for f in [os.path.join(longshot, 'game/sites/sites.toml')] + sorted(glob.glob(os.path.join(longshot, 'game/mods/*/sites.toml'))):
+        if not os.path.exists(f): continue
+        for s in tomllib.load(open(f, 'rb')).get('site', []):
+            sites[s['name']] = s
+    return sites
+
+
+def locate(site, shift):
+    """(function main offset, site offset in the function, signature, its offset) of a site's build entry, or None"""
+    b = site.get('builds', {}).get(BUILD)
+    if not b or 'fn' not in b: return None
+    fn = int(b['fn'][2:], 16) - 0x80000000 - shift
+    sig = b.get('signature', site.get('signature'))
+    sigoff = b.get('signature_offset', site.get('signature_offset'))
+    off = b.get('offset', sigoff if sigoff is not None else 0)
+    return fn, off, sig, sigoff, b
+
+
+def ret_offsets(img, ranges, fn):
+    """the ret instructions (d65f03c0) of the function that starts at fn, by the FDE ranges"""
+    for a, e in ranges:
+        if a == fn:
+            return [o for o in range(a, e, 4) if struct.unpack_from('<I', img, o)[0] == 0xd65f03c0]
+    return None
+
+
+def resolve(img, ranges, sites, names, shift):
+    """rows: (name, kind, function, signature found, gate offset, original word, position independent, note)"""
+    rows = []
+    for name in names:
+        s = sites.get(name)
+        if not s:
+            rows.append((name, '?', None, None, None, None, False, 'not in Longshot sites')); continue
+        loc = locate(s, shift)
+        if not loc:
+            rows.append((name, s.get('at', ''), None, None, None, None, False, f'no entry for {BUILD}')); continue
+        fn, off, sig, sigoff, b = loc
+        at = s.get('at') or 'before'
+        found = sig_at(img, fn + sigoff, sig) if sig and sigoff is not None else None
+        if 'fingerprint' in b and not sig: found = None   # fingerprint sites: the report lists the function; the words are not matched here
+        note = ''
+        if at == 'return':
+            rets = ret_offsets(img, ranges, fn)
+            if rets is None: note = 'function start not in the FDE table: shift wrong?'
+            else: note = 'ret at ' + ', '.join(f'{o:#x}' for o in rets)
+            gates = rets or []
+        elif at == 'after': gates = [fn + off + 4]
+        elif at in ('before', 'replace', 'jump', 'branch', 'allow', 'wrap'): gates = [fn + off]
+        else: gates = [fn + off]   # a site with no 'at' is a function-entry or data site: before the instruction at off
+        if not gates: rows.append((name, at, fn, found, None, None, False, note or 'no gate offset')); continue
+        for g in gates:
+            w = struct.unpack_from('<I', img, g)[0] if 0 <= g < len(img) - 3 else None
+            rows.append((name, at, fn, found, g, w, (w is not None and not pc_relative(w)), note))
+    return rows
+
+
+def fmt(r):
+    name, at, fn, found, g, w, pi, note = r
+    return (f'{name:28} {at:8} fn {("%#x" % fn) if fn is not None else "-":>10}  sig {"ok" if found else ("MISMATCH" if found is False else "n/a"):8} '
+            f'gate {("%#x" % g) if g is not None else "-":>10}  word {("%08x" % w) if w is not None else "-":8}  '
+            f'{"relocatable" if pi else "PC-RELATIVE (needs a stub, not a plain gate)" if w is not None else ""}  {note}')
+
+
+def main(argv):
+    args = list(argv)
+    shift, tsv = DEFAULT_SHIFT, None
+    for flag in ('--shift', '--tsv'):
+        if flag in args:
+            i = args.index(flag); val = args[i + 1]; del args[i:i + 2]
+            if flag == '--shift': shift = int(val, 0)
+            else: tsv = val
+    if len(args) < 2: sys.exit(__doc__)
+    nso_path, longshot, names = args[0], args[1], args[2:]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import nso, nso_code
+    mod = nso.cli_read(nso_path)
+    img = bytes(mod.image[:mod.text_end])
+    ranges = nso_code.fde_ranges(bytearray(img))
+    sites = load_sites(longshot)
+    if not names: names = [n for f in FEATURES.values() for n in f]
+    rows = resolve(img, ranges, sites, names, shift)
+    print(f'image {nso_path}: text {len(img):#x} bytes, {len(ranges)} functions in the FDE table, shift {shift:#x}')
+    checked = [r for r in rows if r[3] is not None]
+    ok = sum(1 for r in checked if r[3])
+    print(f'signatures: {ok} of {len(checked)} match' + ('' if ok == len(checked) else '  <- a low count means the shift is wrong; try --shift'))
+    for r in rows: print(fmt(r))
+    if tsv:
+        with open(tsv, 'w') as f:
+            f.write('name\tat\tfunction\tsignature\tgate\tword\trelocatable\tnote\n')
+            for name, at, fn, found, g, w, pi, note in rows:
+                f.write('\t'.join(str(x) if x is not None else '' for x in (name, at, hex(fn) if fn is not None else None, found, hex(g) if g is not None else None, f'{w:08x}' if w is not None else None, pi, note)) + '\n')
+        print('wrote', tsv)
+
+
+if __name__ == '__main__': main(sys.argv[1:])
