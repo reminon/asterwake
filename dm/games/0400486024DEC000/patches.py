@@ -51,6 +51,21 @@ _OOT_SHADOW = 35   # OBS_OOT_SHADOW in dm/host/dm.h
 OBS['e0f3ccfaf50065ae4ea01eb5aeb13b1a'].append(
     (0x712f60, _OOT_SHADOW | 0 << 8, 'b9425008', 'depth shadow cascade fit (ldr w8,[x0,#0x250], the cascade count); x0 the depth shadow, its split distances at [x0+0x330]'))
 
+# v131072 main: the camera (Game settings > Advanced > Camera speed, Invert camera; dm/host/android/oot_camera.c, GPL-3.0-or-later). The game's camera turns by a stick speed that four
+# small functions work out and return in s0 (the player camera's yaw and pitch speed main+0x623f10 / +0x623b60, and the two level-2 ones main+0x2e821f0 / +0x2e82220); each ends with
+# `ldr s0, [x0]` (x0 pointing at the speed the game's option table holds). One gate on each load, the callback pointing x0 at a thread-local copy scaled by DM_OOT_CAMERA_SPEED. The stick
+# itself is filled in by main+0x37c300 (x1 the raw input, x2 the flags the game builds from its own options: bit 0 zero the stick, bit 1 negate the yaw axis it stores at +0x538, bit 2 the
+# pitch axis at +0x53c): one gate on its `mov x21, x2` flips bits 1 and 2 for DM_OOT_CAMERA_INVERT_X / _Y, so the game's own invert option and ours cancel. Every original word is position
+# independent and checked by the rewriter. Sites and idea: Longshot (GPL-3.0) camera.yawSpeed / pitchSpeed (+ Level2) and camera.gyroStick, same game build (main e0f3ccfa...)
+_OOT_CAMERA = 42   # OBS_OOT_CAMERA in dm/host/dm.h
+OBS['e0f3ccfaf50065ae4ea01eb5aeb13b1a'] += [
+    (0x624060, _OOT_CAMERA | 0 << 8, 'bd400000', 'player camera yaw speed (ldr s0,[x0]), the stick speed the camera turns by; x0 points at it'),
+    (0x623c40, _OOT_CAMERA | 0 << 8, 'bd400000', 'player camera pitch speed (ldr s0,[x0]); x0 points at it'),
+    (0x2e8220c, _OOT_CAMERA | 0 << 8, 'bd400000', 'level-2 yaw speed (ldr s0,[x0]); x0 points at it'),
+    (0x2e82258, _OOT_CAMERA | 0 << 8, 'bd400000', 'level-2 pitch speed (ldr s0,[x0]); x0 points at it'),
+    (0x37c328, _OOT_CAMERA | 1 << 8, 'aa0203f5', 'stick input update, taking its flags (mov x21,x2): bit 1 negates the yaw axis, bit 2 the pitch axis'),
+]
+
 # v131072 main: fog at the draw-distance cut (Game settings > Advanced > Fog at the cut, DM_OOT_FOG_AT_CUT; dm/host/android/oot_fog.c, MIT). Two observation gates where the graphics
 # scene manager loads its main sky (+0xc98) before the two consumers of the sky's fog distances: its per-frame view update (the view's constant block) and the scene draw (the sky's
 # own constants, main+0x285e20); the parameter's bits 0-4 name the register that holds the manager. The callback moves the scatter and adhoc fog's near and far in to the draw
@@ -189,6 +204,9 @@ BINDING = [
     {'what': 'fog at the cut: the sky\'s scatter and adhoc fog distances pulled in to the draw distance (Game settings > Advanced > Fog at the cut, DM_OOT_FOG_AT_CUT)', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
      'why': "a per-game rule because no general one can do it: the fog distances are four floats of agl's sky that the game turns into constant-buffer terms each frame; the host cannot tell them apart in the buffers, and the two gates are fixed addresses of this build",
      'blocked': 'one build on hand; the sky layout is agl\'s and the two loads sit in the scene manager\'s view update and scene draw, which a function fingerprint could find'},
+    {'what': 'camera speed and invert: the camera\'s stick speeds scaled and the stick\'s axes negated (Game settings > Advanced > Camera speed / Invert camera, DM_OOT_CAMERA_SPEED, DM_OOT_CAMERA_INVERT_X / _Y)', 'now': 'build', 'goal': 'game', 'purpose': 'runtime',
+     'why': 'a per-game rule because no general one can do it: the camera is the game\'s own code, the host sees only the stick; five gates on the speed loads and the stick input\'s flags, fixed addresses of this build',
+     'blocked': 'one build on hand; the four speed getters and the stick update could be found by function fingerprint (Longshot does)'},
     {'what': 'Max Resolution: optional full-scale dynamic resolution path', 'now': 'build', 'goal': 'game', 'purpose': 'rendering',
      'why': 'the title has its own dynamic resolution controller and full-scale branch', 'blocked': 'one full build ID and branch verified'},
     {'what': 'Texture Pool x2: optional larger initial graphics allocation', 'now': 'build', 'goal': 'game', 'purpose': 'memory',

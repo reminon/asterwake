@@ -340,6 +340,9 @@ DM_OODLE_MODULES	internal	Diagnostics			text			both						Mac or iOS only
 DM_OODLE_OOZ_LIB	developer	Packing			text			both							
 DM_OODLE_SERVE	developer	Game			text			both							
 DM_OODLE_SOCKET	internal	Packing			text			both						set by the launcher during Prepare	
+DM_OOT_CAMERA_INVERT_X	advanced	Input	Invert camera left-right	the camera turns the wrong way when you push the right stick sideways	toggle	Off=0;On=1	Off (the game's own direction)	game	Not tested on a device yet.			0400486024DEC000			
+DM_OOT_CAMERA_INVERT_Y	advanced	Input	Invert camera up-down	the camera looks the wrong way when you push the right stick up or down	toggle	Off=0;On=1	Off (the game's own direction)	game	Not tested on a device yet.			0400486024DEC000			
+DM_OOT_CAMERA_SPEED	advanced	Input	Camera speed	the right stick turns the camera too slowly or too fast	choice	Slower (0.5)=0.5;A little faster (1.5)=1.5;Faster (2)=2;Much faster (3)=3	Full (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_FOLIAGE_DISTANCE	friendly	Graphics	Foliage distance	the game is slow where there is grass, bushes or trees (a shorter distance draws less of them)	choice	Long (75%)=75;Medium (50%)=50;Short (35%)=35	Full (the game's own)	game	Grass, bushes and small trees end nearer and appear as you walk.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_FPS_UNLOCK	developer	Performance			text			both							
 DM_OOT_LOD_SCALE	friendly	Graphics	Model detail distance	the game is slow in a town or field (models switch to simpler versions nearer)	choice	A little nearer (0.75)=0.75;Nearer (0.5)=0.5;Much nearer (0.3)=0.3	Full (the game's own)	game	Distant people, buildings and props look simpler and may change as you walk closer.			0400486024DEC000	slow;fps;lag		live
