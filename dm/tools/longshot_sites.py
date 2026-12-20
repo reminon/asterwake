@@ -140,6 +140,18 @@ def resolve(img, ranges, sites, names, shift):
     return rows
 
 
+def check_asterwake(img, here):
+    """does the image hold the words Asterwake's own OBS rows (dm/games/0400486024DEC000/patches.py) expect? Tells whether this is the image Asterwake patches"""
+    import importlib.util
+    sys.path.insert(0, here)
+    spec = importlib.util.spec_from_file_location('oot_patches', os.path.join(here, '..', 'games', '0400486024DEC000', 'patches.py'))
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    rows = mod.OBS['e0f3ccfaf50065ae4ea01eb5aeb13b1a']
+    bad = [(o, w, struct.unpack_from('<I', img, o)[0]) for o, _, w, _ in rows if int(w, 16) != struct.unpack_from('<I', img, o)[0]]
+    print(f"Asterwake's own OBS rows: {len(rows) - len(bad)} of {len(rows)} match this image")
+    for o, w, got in bad: print(f'   {o:#x}: patches.py expects {w}, image has {got:08x}')
+
+
 def fmt(r):
     name, at, fn, found, g, w, pi, note = r
     return (f'{name:28} {at:8} fn {("%#x" % fn) if fn is not None else "-":>10}  sig {"ok" if found else ("MISMATCH" if found is False else "n/a"):8} '
@@ -150,6 +162,9 @@ def fmt(r):
 def main(argv):
     args = list(argv)
     shift, tsv = DEFAULT_SHIFT, None
+    flags = {f: f in args for f in ('--all', '--check-asterwake')}
+    for f in flags:
+        if flags[f]: args.remove(f)
     for flag in ('--shift', '--tsv'):
         if flag in args:
             i = args.index(flag); val = args[i + 1]; del args[i:i + 2]
@@ -163,6 +178,8 @@ def main(argv):
     img = bytes(mod.image)   # the whole image: the FDE table is in the segment after the text
     ranges = nso_code.fde_ranges(bytearray(img))
     sites = load_sites(longshot)
+    if flags['--check-asterwake']: check_asterwake(img, os.path.dirname(os.path.abspath(__file__)))
+    if flags['--all']: names = sorted((n for n, st in sites.items() if st.get('builds', {}).get(BUILD, {}).get('fn')), key=lambda n: int(sites[n]['builds'][BUILD]['fn'][2:], 16))
     if not names: names = [n for f in FEATURES.values() for n in f]
     rows = resolve(img, ranges, sites, names, shift)
     print(f'image {nso_path}: text {mod.text_end:#x} bytes, {len(ranges)} functions in the FDE table, shift {shift:#x}')
