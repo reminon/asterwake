@@ -133,12 +133,12 @@ def main(argv):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import nso, nso_code
     mod = nso.cli_read(nso_path)
-    img = bytes(mod.image[:mod.text_end])
+    img = bytes(mod.image)   # the whole image: the FDE table is in the segment after the text
     ranges = nso_code.fde_ranges(bytearray(img))
     sites = load_sites(longshot)
     if not names: names = [n for f in FEATURES.values() for n in f]
     rows = resolve(img, ranges, sites, names, shift)
-    print(f'image {nso_path}: text {len(img):#x} bytes, {len(ranges)} functions in the FDE table, shift {shift:#x}')
+    print(f'image {nso_path}: text {mod.text_end:#x} bytes, {len(ranges)} functions in the FDE table, shift {shift:#x}')
     checked = [r for r in rows if r[3] is not None]
     ok = sum(1 for r in checked if r[3])
     print(f'signatures: {ok} of {len(checked)} match' + ('' if ok == len(checked) else '  <- a low count means the shift is wrong; try --shift'))
