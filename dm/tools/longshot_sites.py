@@ -8,7 +8,7 @@ Asterwake gate (patches.py OBS) replaces ONE instruction with "enter the host ca
 site "after" instruction N therefore becomes a gate on N + 4. The original word must be position independent (no b, bl, b.cond, cbz, tbz, adr, ldr literal); the report says
 which sites are and which are not.
 
-Usage: longshot_sites.py <main NSO> <Longshot checkout> [site name ...] [--shift 0x20000] [--tsv out.tsv] [--all] [--check-asterwake] [--dump]
+Usage: longshot_sites.py <main NSO> <Longshot checkout> [site name ...] [--shift 0x20000] [--tsv out.tsv] [--all] [--check-asterwake] [--dump [--around 0x100]]
        with no site names: every site of the features Asterwake ports (see FEATURES)
 Longshot's sites are GPL-3.0-or-later, as is this file."""
 import glob, os, struct, sys, tomllib
@@ -166,7 +166,7 @@ def check_asterwake(img, here):
         for d, n in votes.most_common(5): print(f'   {d:+#x}: {n} of {len(rows)} rows')
 
 
-def dump(img, ranges, rows, cap=0x600):
+def dump(img, ranges, rows, cap=0x600, around=None):
     """every resolved function of the rows, word by word (disassembled when capstone is installed), the gate and every ret marked: what a gate or a stub is written from"""
     try:
         import capstone
@@ -178,6 +178,23 @@ def dump(img, ranges, rows, cap=0x600):
         done.add(fn)
         end = next((e for a, e in ranges if a == fn), None)
         span = min(end - fn, cap) if end else 0x80
+        if around:   # not the whole function: the first 0x40 bytes and `around` bytes each side of every gate of this function
+            gl = sorted(r[4] for r in rows if r[2] == fn and r[4] is not None)
+            print(f'\n=== function {fn:#x} (entry and +-{around:#x} around each gate), used by: ' + ', '.join(sorted({r[0] for r in rows if r[2] == fn})))
+            spans = [(fn, fn + 0x40)] + [(g - around, g + around) for g in gl]
+            shown = set()
+            for a, b in spans:
+                for o in range(max(a, fn), min(b, end or b), 4):
+                    if o in shown: continue
+                    shown.add(o)
+                    word = struct.unpack_from('<I', img, o)[0]
+                    text = ''
+                    if cs:
+                        ins = next(cs.disasm(img[o:o + 4], o), None)
+                        text = f'{ins.mnemonic} {ins.op_str}' if ins else '.word'
+                    print(f'  {o:#9x}  {word:08x}  {text:40} {"<- gate" if o in gl else ""}{"  <- ret" if word in (0xd65f03c0, 0xd65f0fff) else ""}')
+                print('  ...')
+            continue
         print(f'\n=== function {fn:#x}..{fn + (end - fn if end else span):#x} (listing {span:#x} bytes), used by: ' + ', '.join(sorted({r[0] for r in rows if r[2] == fn})))
         gates = {r[4] for r in rows if r[2] == fn and r[4] is not None}
         for o in range(fn, fn + span, 4):
@@ -186,7 +203,7 @@ def dump(img, ranges, rows, cap=0x600):
             if cs:
                 ins = next(cs.disasm(img[o:o + 4], o), None)
                 text = f'{ins.mnemonic} {ins.op_str}' if ins else '.word'
-            print(f'  {o:#9x}  {word:08x}  {text:40} {"<- gate" if o in gates else ""}{"  <- ret" if word == 0xd65f03c0 else ""}')
+            print(f'  {o:#9x}  {word:08x}  {text:40} {"<- gate" if o in gates else ""}{"  <- ret" if word in (0xd65f03c0, 0xd65f0fff) else ""}')
 
 
 def fmt(r):
@@ -202,10 +219,12 @@ def main(argv):
     flags = {f: f in args for f in ('--all', '--check-asterwake', '--dump')}
     for f in flags:
         if flags[f]: args.remove(f)
-    for flag in ('--shift', '--tsv'):
+    around = None
+    for flag in ('--shift', '--tsv', '--around'):
         if flag in args:
             i = args.index(flag); val = args[i + 1]; del args[i:i + 2]
             if flag == '--shift': shift = int(val, 0)
+            elif flag == '--around': around = int(val, 0)
             else: tsv = val
     if len(args) < 2: sys.exit(__doc__)
     nso_path, longshot, names = args[0], args[1], args[2:]
@@ -224,7 +243,7 @@ def main(argv):
     ok = sum(1 for r in checked if r[3])
     print(f'signatures: {ok} of {len(checked)} match' + ('' if ok == len(checked) else '  <- a low count means the shift is wrong; try --shift'))
     for r in rows: print(fmt(r))
-    if flags['--dump']: dump(img, ranges, rows)
+    if flags['--dump']: dump(img, ranges, rows, around=around)
     if tsv:
         with open(tsv, 'w') as f:
             f.write('name\tat\tfunction\tsignature\tgate\tword\trelocatable\tnote\n')
