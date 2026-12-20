@@ -25,7 +25,7 @@ public final class BuildConfig {
 class OptionTsv(unittest.TestCase):
     def test_oot_options_in_game_tsv(self):
         rows = [line.split('\t') for line in OOT_TSV.read_text(encoding='utf-8').splitlines() if line.startswith('option\t')]
-        self.assertEqual(len(rows), 20)   # (Textures in storage removed 2026-12-08: the default for every game now)
+        self.assertEqual(len(rows), 23)   # (Textures in storage removed 2026-12-08: the default for every game now)
         occ = next(r for r in rows if r[1] == 'DM_VK_OCCLUSION')
         self.assertIn('value=0', occ[4:])   # on writes 0: samples-passed reports not counted (Turnip recommendation)
         envs = [r[1].strip() for r in rows]
@@ -42,7 +42,7 @@ class OptionTsv(unittest.TestCase):
         cave = [tok for col in rows[3][4:] for tok in col.split()]
         self.assertIn('live', cave)
         self.assertNotIn('restart', cave)
-        self.assertEqual([r[1] for r in rows if 'live' in ' '.join(r[4:]).split()], ['DM_VK_OQ_SPLIT_PASS', 'DM_VK_PUSH_DELTA', 'DM_VK_OOT_LIGHT_ATLAS_PREFETCH'])
+        self.assertEqual([r[1] for r in rows if 'live' in ' '.join(r[4:]).split()], ['DM_VK_OQ_SPLIT_PASS', 'DM_OOT_HUD_HIDE', 'DM_OOT_INVINCIBLE', 'DM_OOT_SKIP_OPENING', 'DM_VK_PUSH_DELTA', 'DM_VK_OOT_LIGHT_ATLAS_PREFETCH'])
 
         pool_attrs = [tok for col in rows[1][4:] for tok in col.split()]
         self.assertIn('restart', pool_attrs)

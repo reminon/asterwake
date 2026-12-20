@@ -234,6 +234,9 @@ option	DM_OOT_MAX_RESOLUTION	Max resolution	Keeps the 3D scene at full size: sha
 option	DM_OOT_TEXTURE_POOL_X2	Texture pool ×2	Twice the game's starting graphics memory. Max resolution needs it	restart	needs=OOT_PATCHES
 option	DM_OOT_FPS_UNLOCK	Unlocked frame rate	Game logic follows real time, so speed holds when fps changes. Does not raise fps	restart	needs=OOT_PATCHES
 option	DM_VK_OQ_SPLIT_PASS	Keep cave walls (Qualcomm)	Restores missing cave walls on Qualcomm drivers. Can slow down other areas. No effect on Turnip.	live
+option	DM_OOT_HUD_HIDE	Hide the HUD	Hides hearts, magic, items and prompts so the HUD does not stay lit on an OLED. Menus and text boxes stay.	live
+option	DM_OOT_INVINCIBLE	Invincible	Link takes no damage from enemies, falls or hazards, so you can explore without dying.	live
+option	DM_OOT_SKIP_OPENING	Skip opening	Skips the introduction and the Kokiri Forest arrival cutscenes.	live
 
 # ---- Recommended on the Adreno 740 (Snapdragon 8 Gen 2: the AYN Thor and others) ----
 # Until 0.3.51-aw208 the launcher set these in code for the AYN Thor only (ThorProfile.addOotDefaults; the measurements are in its history and docs/env_switches.tsv).

@@ -348,11 +348,11 @@ DM_OOT_FALL_DAMAGE	advanced	Game	Fall damage	falls hurt more or less than you wa
 DM_OOT_FOLIAGE_DISTANCE	friendly	Graphics	Foliage distance	the game is slow where there is grass, bushes or trees (a shorter distance draws less of them)	choice	Long (75%)=75;Medium (50%)=50;Short (35%)=35	Full (the game's own)	game	Grass, bushes and small trees end nearer and appear as you walk.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_FOV	advanced	Game	Field of view	the picture is too zoomed in or out	choice	Narrower (0.8)=0.8;Wider (1.2)=1.2;Much wider (1.5)=1.5	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_FPS_UNLOCK	developer	Performance			text			both							
-DM_OOT_HUD_HIDE	advanced	Graphics	Hide the HUD	you want to protect an OLED screen from the HUD staying lit	choice	Hidden=1	Shown (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
+DM_OOT_HUD_HIDE	developer	Diagnostics			text		1 collapses the gameplay HUD	both							
 DM_OOT_HUD_SCALE	advanced	Graphics	HUD size	you want the HUD smaller or away from the screen's edges (OLED protection)	choice	Smaller (0.9)=0.9;Small (0.8)=0.8;Smallest (0.7)=0.7	Full (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_HUD_SHIFT_X	advanced	Graphics	HUD position, across	you want to move the HUD sideways (OLED protection)	choice	Left (-0.03)=-0.03;Right (0.03)=0.03;Further left (-0.06)=-0.06;Further right (0.06)=0.06	Where the game puts it	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_HUD_SHIFT_Y	advanced	Graphics	HUD position, up and down	you want to move the HUD up or down (OLED protection)	choice	Up (0.03)=0.03;Down (-0.03)=-0.03;Further up (0.06)=0.06;Further down (-0.06)=-0.06	Where the game puts it	game	Not tested on a device yet.			0400486024DEC000			live
-DM_OOT_INVINCIBLE	advanced	Game	Invincible	you want to explore or look around without dying	toggle	Off=0;On=1	Off (the game's own)	game	Not tested on a device yet.			0400486024DEC000			
+DM_OOT_INVINCIBLE	developer	Diagnostics			text		1 for no damage	both							
 DM_OOT_LOD_SCALE	friendly	Graphics	Model detail distance	the game is slow in a town or field (models switch to simpler versions nearer)	choice	A little nearer (0.75)=0.75;Nearer (0.5)=0.5;Much nearer (0.3)=0.3	Full (the game's own)	game	Distant people, buildings and props look simpler and may change as you walk closer.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_MAX_RESOLUTION	developer	Game			text			both							
 DM_OOT_MOVE_SPEED	advanced	Game	Movement speed	Link walks or runs too slowly or too fast	choice	Slower (0.5)=0.5;Faster (1.5)=1.5;Fast (2)=2;Very fast (3)=3	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
@@ -360,7 +360,7 @@ DM_OOT_PRICE_SCALE	advanced	Game	Shop prices	shops cost too much	choice	Free (0)
 DM_OOT_RUPEE_GAIN	advanced	Game	Rupee gain	rupees come too slowly	choice	Double (2)=2;Five times (5)=5;Ten times (10)=10	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_SHADOW_RANGE	friendly	Graphics	Shadow range	the game is slow in a field or town (a shorter range draws fewer shadow casters)	choice	Long (500)=500;Medium (200)=200;Short (100)=100;Very short (50)=50	Full (the game's own)	game	Shadows end nearer to Link; at Short and Very short distant shadows stop at a line.			0400486024DEC000	slow;fps;lag		live
 DM_OOT_SHORT_YIELD	developer	Game			text			both							
-DM_OOT_SKIP_OPENING	advanced	Game	Skip opening	you have seen the opening cutscenes	toggle	Off=0;On=1	Off (the game's own)	game	Not tested on a device yet.			0400486024DEC000			
+DM_OOT_SKIP_OPENING	developer	Diagnostics			text		1 skips the opening cutscenes	both							
 DM_OOT_TEXTURE_POOL_X2	developer	Memory			text			both							
 DM_OOT_TEXT_SPEED	advanced	Game	Text speed	dialogue is slow	choice	2x=2;4x=4;Instant=1000000	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
 DM_OOT_TIME_SPEED	advanced	Game	Time of day	you want a fixed time of day or days to pass faster	choice	Stopped (0)=0;Slower (0.5)=0.5;Faster (5)=5;Much faster (30)=30	Normal (the game's own)	game	Not tested on a device yet.			0400486024DEC000			live
