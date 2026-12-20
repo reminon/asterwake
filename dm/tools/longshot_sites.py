@@ -33,6 +33,7 @@ def parse_sig(sig):
     out = []
     for tok in sig.split():
         w, _, m = tok.partition('/')
+        if '?' in w: out.append((0, 0)); continue   # a whole wildcard word
         out.append((int(w, 16), int(m, 16) if m else 0xffffffff))
     return out
 
@@ -150,6 +151,19 @@ def check_asterwake(img, here):
     bad = [(o, w, struct.unpack_from('<I', img, o)[0]) for o, _, w, _ in rows if int(w, 16) != struct.unpack_from('<I', img, o)[0]]
     print(f"Asterwake's own OBS rows: {len(rows) - len(bad)} of {len(rows)} match this image")
     for o, w, got in bad: print(f'   {o:#x}: patches.py expects {w}, image has {got:08x}')
+    if bad:
+        # where do the words sit instead? every position of each expected word votes for a displacement; the real one collects most votes
+        import collections
+        votes = collections.Counter()
+        for o, _, w, _ in rows:
+            want = struct.pack('<I', int(w, 16)); at = img.find(want)
+            seen = set()
+            while at != -1 and len(seen) < 200000:
+                if at % 4 == 0: seen.add(at - o)
+                at = img.find(want, at + 1)
+            votes.update(seen)
+        print('displacements (image offset minus patches.py offset) where most of the rows line up:')
+        for d, n in votes.most_common(5): print(f'   {d:+#x}: {n} of {len(rows)} rows')
 
 
 def fmt(r):
