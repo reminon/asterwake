@@ -46,6 +46,19 @@ def sig_at(img, off, sig):
     return True
 
 
+def scan(img, sig, limit=64):
+    """every 4-aligned offset where the masked signature matches, found through its first fully specified word (at most limit hits; None when the signature has none)"""
+    pat = parse_sig(sig)
+    k = next((i for i, (w, m) in enumerate(pat) if m == 0xffffffff), None)
+    if k is None: return None
+    needle = struct.pack('<I', pat[k][0])
+    hits, pos = [], img.find(needle)
+    while pos != -1 and len(hits) < limit:
+        if pos % 4 == 0 and sig_at(img, pos - 4 * k, sig): hits.append(pos - 4 * k)
+        pos = img.find(needle, pos + 4)
+    return hits
+
+
 def pc_relative(w):
     """is the instruction word one a relocated copy would break?"""
     return (w & 0xfc000000 in (0x14000000, 0x94000000)        # b, bl
@@ -95,13 +108,27 @@ def resolve(img, ranges, sites, names, shift):
             rows.append((name, s.get('at', ''), None, None, None, None, False, f'no entry for {BUILD}')); continue
         fn, off, sig, sigoff, b = loc
         at = s.get('at') or 'before'
-        found = sig_at(img, fn + sigoff, sig) if sig and sigoff is not None else None
-        if 'fingerprint' in b and not sig: found = None   # fingerprint sites: the report lists the function; the words are not matched here
         note = ''
+        found = sig_at(img, fn + sigoff, sig) if sig and sigoff is not None else None
+        if sig and sigoff is not None and not found:
+            # not where the shift says: the signature is the site's own locator, so scan for it (exactly one hit is the site)
+            hits = scan(img, sig)
+            if hits is not None and len(hits) == 1:
+                note = f'signature found {hits[0] - (fn + sigoff):+#x} from the shift; '
+                fn, found = hits[0] - sigoff, True
+            elif hits is not None and len(hits) > 1: note = f'signature matches {len(hits)} places (first {hits[0]:#x}); '
+            elif hits is not None: note = 'signature found nowhere; '
+        elif 'fingerprint' in b and not sig and b['fingerprint'].get('words'):
+            hits = scan(img, b['fingerprint']['words'])
+            owner = [a for a, e in ranges if hits and a <= hits[0] < e] if hits else []
+            if hits and len(hits) == 1 and owner:
+                fn, found = owner[0], True
+                note = f'fingerprint words at {hits[0]:#x} in the function starting {owner[0]:#x}; '
+            elif hits is not None: note = f'fingerprint words match {len(hits)} places; '
         if at == 'return':
             rets = ret_offsets(img, ranges, fn)
-            if rets is None: note = 'function start not in the FDE table: shift wrong?'
-            else: note = 'ret at ' + ', '.join(f'{o:#x}' for o in rets)
+            if rets is None: note += 'function start not in the FDE table'
+            else: note += 'ret at ' + ', '.join(f'{o:#x}' for o in rets)
             gates = rets or []
         elif at == 'after': gates = [fn + off + 4]
         elif at in ('before', 'replace', 'jump', 'branch', 'allow', 'wrap'): gates = [fn + off]
